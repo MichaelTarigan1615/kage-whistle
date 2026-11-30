@@ -21,6 +21,9 @@
   const shadowStatusText = document.getElementById('shadowStatusText');
   const whistleLivePill = document.getElementById('whistleLivePill');
   const whistleLiveText = document.getElementById('whistleLiveText');
+  const mlGatePill = document.getElementById('mlGatePill');
+  const mlGateDot = document.getElementById('mlGateDot');
+  const mlGateText = document.getElementById('mlGateText');
   const levelNameFooter = document.getElementById('levelNameFooter');
 
   const homeScreen = document.getElementById('homeScreen');
@@ -312,7 +315,7 @@
     freqBuffer: null,
     ambientRms: 0.012,
     noiseFloor: 0.022,
-    minPurity: 0.38,
+    minPurity: 0.42,
     pitchHz: 0,
     smoothPitch: 0,
     validFrames: 0,
@@ -320,6 +323,135 @@
     lastCandidateHz: 0,
     activeZone: 'none'
   };
+
+  // --- Teachable Machine Audio Gatekeeper (folder: ./model/) ---
+  const mlGate = {
+    modelDir: 'model/',
+    recognizer: null,
+    labels: [],
+    whistleIndices: [],
+    ready: false,
+    listening: false,
+    loading: false,
+    whistleProb: 0,
+    threshold: 0.70,
+    holdMs: 450,
+    lastWhistleMs: 0
+  };
+
+  function updateMlPill(status, text) {
+    mlGatePill.classList.remove('hidden');
+    mlGateText.textContent = text;
+    if (status === 'ready') {
+      mlGateDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+    } else if (status === 'loading') {
+      mlGateDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse';
+    } else {
+      mlGateDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+    }
+  }
+
+  async function initTeachableModel() {
+    if (mlGate.ready) return true;
+    if (mlGate.loading) return false;
+    if (typeof window.speechCommands === 'undefined') {
+      updateMlPill('fallback', 'FFT Anti-Teriakan');
+      return false;
+    }
+
+    mlGate.loading = true;
+    updateMlPill('loading', 'Memuat Model ML...');
+
+    try {
+      const checkpointURL = new URL(mlGate.modelDir + 'model.json', window.location.href).href;
+      const metadataURL = new URL(mlGate.modelDir + 'metadata.json', window.location.href).href;
+
+      // Quick check so missing /model/ falls back cleanly without noisy console errors
+      const probe = await fetch(checkpointURL, { method: 'HEAD' });
+      if (!probe.ok) throw new Error('Model belum tersedia di folder /model/');
+
+      const recognizer = window.speechCommands.create(
+        'BROWSER_FFT',
+        undefined,
+        checkpointURL,
+        metadataURL
+      );
+      await recognizer.ensureModelLoaded();
+
+      const labels = recognizer.wordLabels();
+      const whistleIndices = [];
+      labels.forEach((lbl, idx) => {
+        const lower = String(lbl).toLowerCase();
+        if (lower.includes('siul') || lower.includes('whistle')) {
+          whistleIndices.push(idx);
+        }
+      });
+
+      // Fallback: if user named the class something else, use class index 1 (index 0 is Background Noise)
+      if (whistleIndices.length === 0 && labels.length > 1) {
+        whistleIndices.push(1);
+      }
+
+      mlGate.recognizer = recognizer;
+      mlGate.labels = labels;
+      mlGate.whistleIndices = whistleIndices;
+      mlGate.ready = true;
+      mlGate.loading = false;
+      updateMlPill('ready', 'Hybrid ML + FFT');
+      return true;
+    } catch (err) {
+      mlGate.ready = false;
+      mlGate.loading = false;
+      updateMlPill('fallback', 'FFT Anti-Teriakan');
+      return false;
+    }
+  }
+
+  function startMlListening() {
+    if (!mlGate.ready || !mlGate.recognizer || mlGate.listening) return;
+    try {
+      mlGate.recognizer.listen(
+        (result) => {
+          const scores = result.scores || [];
+          let bestWhistle = 0;
+          let bestOther = 0;
+          for (let i = 0; i < scores.length; i++) {
+            if (mlGate.whistleIndices.includes(i)) {
+              if (scores[i] > bestWhistle) bestWhistle = scores[i];
+            } else {
+              if (scores[i] > bestOther) bestOther = scores[i];
+            }
+          }
+          mlGate.whistleProb = bestWhistle;
+          if (bestWhistle >= mlGate.threshold && bestWhistle > bestOther) {
+            mlGate.lastWhistleMs = performance.now();
+          }
+        },
+        {
+          includeSpectrogram: false,
+          probabilityThreshold: 0.50,
+          invokeCallbackOnNoiseAndUnknown: true,
+          overlapFactor: 0.75
+        }
+      );
+      mlGate.listening = true;
+    } catch (err) {
+      mlGate.listening = false;
+    }
+  }
+
+  function stopMlListening() {
+    if (mlGate.recognizer && mlGate.listening) {
+      try {
+        mlGate.recognizer.stopListening();
+      } catch (err) {
+        // ignore stop errors
+      }
+    }
+    mlGate.listening = false;
+    mlGate.whistleProb = 0;
+    mlGate.lastWhistleMs = 0;
+  }
 
   function formatTime(sec) {
     if (sec === null || sec === undefined || Number.isNaN(sec)) return '--:--';
@@ -649,6 +781,10 @@
       audio.ambientRms = 0.012;
       updateMicUI();
       hideToast();
+      // Start Teachable Machine gatekeeper asynchronously (falls back cleanly if /model/ not uploaded yet)
+      initTeachableModel().then((ok) => {
+        if (ok && audio.micActive) startMlListening();
+      });
       return true;
     } catch (err) {
       audio.micActive = false;
@@ -674,6 +810,7 @@
     audio.validFrames = 0;
     audio.missFrames = 0;
     audio.activeZone = 'none';
+    stopMlListening();
     updateMicUI();
   }
 
@@ -745,9 +882,18 @@
     const meanDb = dbCount > 0 ? dbSum / dbCount : -100;
     const prominenceDb = peakDb - meanDb;
 
+    // 2nd-harmonic check: screams carry strong 2*f0 overtones, whistles are near-pure sine waves
+    const h2Bin = Math.min(maxBin - 1, peakBin * 2);
+    let h2Db = -160;
+    for (let b = Math.max(1, h2Bin - 2); b <= Math.min(maxBin, h2Bin + 2); b++) {
+      if (freq[b] > h2Db) h2Db = freq[b];
+    }
+    const harmonicMarginDb = peakDb - h2Db;
+
     const looksLikeWhistle =
-      (peakDb - maxVoiceDb >= 13) &&
-      (prominenceDb >= 17) &&
+      (peakDb - maxVoiceDb >= 15) &&
+      (harmonicMarginDb >= 12) &&
+      (prominenceDb >= 18) &&
       (purity >= audio.minPurity);
 
     if (!looksLikeWhistle) {
@@ -775,8 +921,10 @@
     }
 
     const res = analyzeWhistleAuto();
+    const mlAllows = !mlGate.ready || !mlGate.listening || ((performance.now() - mlGate.lastWhistleMs) <= mlGate.holdMs);
+    const verifiedWhistle = res.isWhistle && mlAllows;
 
-    if (res.isWhistle) {
+    if (verifiedWhistle) {
       if (audio.lastCandidateHz === 0 || Math.abs(res.hz - audio.lastCandidateHz) < 155) {
         audio.validFrames = Math.min(10, audio.validFrames + 1);
       } else {

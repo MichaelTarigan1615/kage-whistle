@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js" defer></script>
 </head>
 <body class="relative w-screen h-[100dvh] overflow-hidden bg-[#060b11]">
 
@@ -44,6 +46,10 @@
             <div id="whistleLivePill" class="hidden glass-hud px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium text-sky-200 inline-flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
               <span id="whistleLiveText">Siulan</span>
+            </div>
+            <div id="mlGatePill" class="hidden glass-hud px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium text-slate-300 inline-flex items-center gap-1.5" title="Status Model Teachable Machine (/model)">
+              <span id="mlGateDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              <span id="mlGateText">FFT Anti-Teriakan</span>
             </div>
           </div>
         </div>

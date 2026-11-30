@@ -26,9 +26,7 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     masterGain: null,
     windGain: null,
     windFilter: null,
-    padGain: null,
-    sunGain: null,
-    sunFilter: null,
+    leavesGain: null,
     isPlaying: false,
     isNight: false,
     wildlifeTimer: null,
@@ -91,7 +89,7 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     playTone(220, 0.35, 'sawtooth', 0.06, 110);
   }
 
-  // --- Adaptive Procedural Forest Ambience ---
+  // --- Natural Procedural Forest Ambience (Zero Drone/Hum: Pure Wind, Birds, Crickets & Owl) ---
   function initAmbience() {
     if (ambience.initialized) return;
     ensureSfxCtx();
@@ -102,118 +100,144 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     master.gain.value = 0.0001;
     master.connect(actx.destination);
 
-    // Layer 1: Gentle Forest Wind
-    const bufLen = actx.sampleRate * 3;
+    // Filtered pink/brown noise buffer for natural forest wind & rustling leaves
+    const bufLen = actx.sampleRate * 4;
     const noiseBuf = actx.createBuffer(1, bufLen, actx.sampleRate);
     const data = noiseBuf.getChannelData(0);
-    let lastOut = 0;
+    let b0 = 0, b1 = 0, b2 = 0;
     for (let i = 0; i < bufLen; i++) {
       const white = Math.random() * 2 - 1;
-      data[i] = (lastOut + 0.025 * white) / 1.025;
-      lastOut = data[i];
-      data[i] *= 2.8;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.015) * 1.4;
     }
+
+    // Layer 1: Natural Forest Wind (sweeping through trees)
     const windSrc = actx.createBufferSource();
     windSrc.buffer = noiseBuf;
     windSrc.loop = true;
 
     const windFilter = actx.createBiquadFilter();
     windFilter.type = 'bandpass';
-    windFilter.frequency.value = 440;
-    windFilter.Q.value = 1.4;
+    windFilter.frequency.value = 460;
+    windFilter.Q.value = 0.9;
 
     const windLfo = actx.createOscillator();
     const windLfoGain = actx.createGain();
-    windLfo.frequency.value = 0.14;
-    windLfoGain.gain.value = 140;
+    windLfo.frequency.value = 0.16;
+    windLfoGain.gain.value = 180;
     windLfo.connect(windLfoGain);
     windLfoGain.connect(windFilter.frequency);
 
     const windGain = actx.createGain();
-    windGain.gain.value = 0.055;
+    windGain.gain.value = 0.18;
     windSrc.connect(windFilter);
     windFilter.connect(windGain);
     windGain.connect(master);
 
-    // Layer 2: Calm Forest Pad (G3 + D4)
-    const padGain = actx.createGain();
-    padGain.gain.value = 0.018;
-    const padFilter = actx.createBiquadFilter();
-    padFilter.type = 'lowpass';
-    padFilter.frequency.value = 620;
-    padFilter.connect(padGain);
-    padGain.connect(master);
+    // Layer 2: Soft Rustling Leaves Breeze (gentle upper canopy shimmer)
+    const leavesSrc = actx.createBufferSource();
+    leavesSrc.buffer = noiseBuf;
+    leavesSrc.loop = true;
 
-    const padOsc1 = actx.createOscillator();
-    const padOsc2 = actx.createOscillator();
-    padOsc1.type = 'sine';
-    padOsc2.type = 'sine';
-    padOsc1.frequency.value = 196.0;
-    padOsc2.frequency.value = 293.66;
-    padOsc1.connect(padFilter);
-    padOsc2.connect(padFilter);
+    const leavesFilter = actx.createBiquadFilter();
+    leavesFilter.type = 'bandpass';
+    leavesFilter.frequency.value = 1650;
+    leavesFilter.Q.value = 0.7;
 
-    // Layer 3: Sunlight Tension Hum (Challenge Mode only)
-    const sunFilter = actx.createBiquadFilter();
-    sunFilter.type = 'lowpass';
-    sunFilter.frequency.value = 340;
-    const sunGain = actx.createGain();
-    sunGain.gain.value = 0.0001;
-    sunFilter.connect(sunGain);
-    sunGain.connect(master);
+    const leavesLfo = actx.createOscillator();
+    const leavesLfoGain = actx.createGain();
+    leavesLfo.frequency.value = 0.11;
+    leavesLfoGain.gain.value = 0.035;
 
-    const sunOsc1 = actx.createOscillator();
-    const sunOsc2 = actx.createOscillator();
-    sunOsc1.type = 'triangle';
-    sunOsc2.type = 'sawtooth';
-    sunOsc1.frequency.value = 146.83;
-    sunOsc2.frequency.value = 221.5;
-    sunOsc1.connect(sunFilter);
-    sunOsc2.connect(sunFilter);
+    const leavesGain = actx.createGain();
+    leavesGain.gain.value = 0.075;
+    leavesLfo.connect(leavesLfoGain);
+    leavesLfoGain.connect(leavesGain.gain);
+
+    leavesSrc.connect(leavesFilter);
+    leavesFilter.connect(leavesGain);
+    leavesGain.connect(master);
 
     windSrc.start();
     windLfo.start();
-    padOsc1.start();
-    padOsc2.start();
-    sunOsc1.start();
-    sunOsc2.start();
+    leavesSrc.start();
+    leavesLfo.start();
 
     ambience.masterGain = master;
     ambience.windGain = windGain;
     ambience.windFilter = windFilter;
-    ambience.padGain = padGain;
-    ambience.sunGain = sunGain;
-    ambience.sunFilter = sunFilter;
+    ambience.leavesGain = leavesGain;
     ambience.initialized = true;
     startWildlifeLoop();
   }
 
-  // --- Procedural Forest Wildlife (Day: Bird Chirps | Night: Crickets & Owl Hoots) ---
+  // --- Prominent Daytime Bird Chirps & Nighttime Crickets + Owl Hoots ---
   function triggerBirdChirp() {
     if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
     const actx = audio.sfxCtx;
     const now = actx.currentTime;
-    const notes = 2 + Math.floor(Math.random() * 2); // 2-3 chirps per call
-    const baseFreq = 2500 + Math.random() * 1100;
+    const pattern = Math.floor(Math.random() * 3);
+    const baseFreq = 2400 + Math.random() * 1200;
 
-    for (let i = 0; i < notes; i++) {
-      const t0 = now + i * (0.11 + Math.random() * 0.04);
-      const dur = 0.075 + Math.random() * 0.04;
-      const osc = actx.createOscillator();
-      const gain = actx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq * (0.95 + Math.random() * 0.12), t0);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * (1.28 + Math.random() * 0.16), t0 + dur * 0.55);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.88, t0 + dur);
-
-      gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(0.022, t0 + dur * 0.25);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-      osc.connect(gain);
-      gain.connect(ambience.masterGain);
-      osc.start(t0);
-      osc.stop(t0 + dur + 0.02);
+    if (pattern === 0) {
+      // Bright 3-note ascending songbird call
+      const notes = [1.0, 1.22, 1.38];
+      notes.forEach((mult, i) => {
+        const t0 = now + i * 0.105;
+        const dur = 0.085;
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq * mult * 0.92, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 1.18, t0 + dur * 0.65);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 0.96, t0 + dur);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.11, t0 + dur * 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ambience.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      });
+    } else if (pattern === 1) {
+      // Quick warbling trill (2 rapid chirps)
+      for (let i = 0; i < 2; i++) {
+        const t0 = now + i * 0.14;
+        const dur = 0.11;
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * 1.1, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, t0 + dur * 0.45);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, t0 + dur);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.095, t0 + dur * 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ambience.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
+    } else {
+      // Clear single-pair sweet forest tweet
+      for (let i = 0; i < 2; i++) {
+        const t0 = now + i * 0.19;
+        const dur = 0.095;
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq * 0.9, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.32, t0 + dur);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.105, t0 + dur * 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ambience.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
     }
   }
 
@@ -221,21 +245,19 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
     const actx = audio.sfxCtx;
     const now = actx.currentTime;
-    const pulses = 3 + Math.floor(Math.random() * 2); // 3-4 rapid cricket pulses
-    const carrierFreq = 4150 + Math.random() * 380;
+    const pulses = 4 + Math.floor(Math.random() * 2);
+    const carrierFreq = 4150 + Math.random() * 360;
 
     for (let i = 0; i < pulses; i++) {
-      const t0 = now + i * 0.055;
+      const t0 = now + i * 0.052;
       const dur = 0.036;
       const osc = actx.createOscillator();
       const gain = actx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(carrierFreq, t0);
-
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(0.013, t0 + 0.008);
+      gain.gain.linearRampToValueAtTime(0.048, t0 + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
       osc.connect(gain);
       gain.connect(ambience.masterGain);
       osc.start(t0);
@@ -247,10 +269,11 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
     const actx = audio.sfxCtx;
     const now = actx.currentTime;
-    // Classic two-part gentle forest owl hoot ("hoo... hooo")
+    // Resonant, clearly audible nocturnal forest owl ("hoo... hoo-hooo")
     const calls = [
-      { delay: 0, dur: 0.34, fStart: 430, fEnd: 385, vol: 0.028 },
-      { delay: 0.52, dur: 0.58, fStart: 405, fEnd: 350, vol: 0.032 }
+      { delay: 0.00, dur: 0.36, fStart: 445, fEnd: 395, vol: 0.145 },
+      { delay: 0.50, dur: 0.22, fStart: 430, fEnd: 405, vol: 0.125 },
+      { delay: 0.78, dur: 0.64, fStart: 415, fEnd: 350, vol: 0.165 }
     ];
     for (const c of calls) {
       const t0 = now + c.delay;
@@ -262,10 +285,10 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
       osc.frequency.exponentialRampToValueAtTime(c.fEnd, t0 + c.dur);
 
       filter.type = 'lowpass';
-      filter.frequency.value = 680;
+      filter.frequency.value = 720;
 
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(c.vol, t0 + c.dur * 0.25);
+      gain.gain.linearRampToValueAtTime(c.vol, t0 + c.dur * 0.22);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + c.dur);
 
       osc.connect(filter);
@@ -279,9 +302,9 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
   function startWildlifeLoop() {
     if (ambience.wildlifeTimer) return;
     const nowMs = performance.now();
-    ambience.nextBirdAt = nowMs + 1400;
-    ambience.nextCricketAt = nowMs + 900;
-    ambience.nextOwlAt = nowMs + 3200;
+    ambience.nextBirdAt = nowMs + 800;
+    ambience.nextCricketAt = nowMs + 600;
+    ambience.nextOwlAt = nowMs + 2200;
 
     ambience.wildlifeTimer = setInterval(() => {
       if (!ambience.isPlaying || audio.sfxMuted) return;
@@ -289,22 +312,22 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
       if (!ambience.isNight) {
         if (t >= ambience.nextBirdAt) {
           triggerBirdChirp();
-          ambience.nextBirdAt = t + 2400 + Math.random() * 3400;
+          ambience.nextBirdAt = t + 1600 + Math.random() * 1900;
         }
       } else {
         if (t >= ambience.nextCricketAt) {
           triggerCricketChirp();
-          ambience.nextCricketAt = t + 900 + Math.random() * 1400;
+          ambience.nextCricketAt = t + 750 + Math.random() * 950;
         }
         if (t >= ambience.nextOwlAt) {
           triggerOwlHoot();
-          ambience.nextOwlAt = t + 6500 + Math.random() * 6000;
+          ambience.nextOwlAt = t + 4400 + Math.random() * 3400;
         }
       }
-    }, 300);
+    }, 250);
   }
 
-  function updateAmbience(isPlaying, isNight, shadowSource, energy) {
+  function updateAmbience(isPlaying, isNight) {
     ambience.isPlaying = Boolean(isPlaying);
     ambience.isNight = Boolean(isNight);
     if (!ambience.initialized || !audio.sfxCtx) return;
@@ -315,21 +338,15 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
 
     if (isNight) {
       // Mode Adventure (Malam): angin malam lembut + jangkrik + burung hantu
-      ambience.windFilter.frequency.setTargetAtTime(310, now, 0.35);
-      ambience.windGain.gain.setTargetAtTime(0.042, now, 0.3);
-      ambience.padGain.gain.setTargetAtTime(0.020, now, 0.3);
-      ambience.sunGain.gain.setTargetAtTime(0.0001, now, 0.25);
-      return;
+      ambience.windFilter.frequency.setTargetAtTime(320, now, 0.35);
+      ambience.windGain.gain.setTargetAtTime(0.14, now, 0.3);
+      ambience.leavesGain.gain.setTargetAtTime(0.045, now, 0.3);
+    } else {
+      // Mode Tantangan (Bermatahari): angin pepohonan lebih terasa + kicauan burung
+      ambience.windFilter.frequency.setTargetAtTime(520, now, 0.35);
+      ambience.windGain.gain.setTargetAtTime(0.22, now, 0.3);
+      ambience.leavesGain.gain.setTargetAtTime(0.085, now, 0.3);
     }
-
-    // Mode Tantangan (Bermatahari): angin meniup pepohonan + kicauan burung
-    const exposed = shadowSource === 'none';
-    const critical = energy < 30;
-    ambience.windFilter.frequency.setTargetAtTime(exposed ? 380 : 520, now, 0.3);
-    ambience.windGain.gain.setTargetAtTime(exposed ? 0.032 : 0.072, now, 0.25);
-    ambience.padGain.gain.setTargetAtTime(exposed ? 0.006 : 0.018, now, 0.25);
-    ambience.sunGain.gain.setTargetAtTime(exposed ? (critical ? 0.050 : 0.030) : 0.0001, now, 0.2);
-    ambience.sunFilter.frequency.setTargetAtTime(critical ? 760 : (exposed ? 480 : 280), now, 0.22);
   }
 
   // --- Microphone Capture ---

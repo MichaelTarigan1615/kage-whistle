@@ -33,9 +33,16 @@ function boot() {
   const loadingBar = document.getElementById('loadingBar');
   const loadingStatusText = document.getElementById('loadingStatusText');
 
-  const levelSelectScreen = document.getElementById('levelSelectScreen');
+  const lobbyScreen = document.getElementById('lobbyScreen');
+  const missionModal = document.getElementById('missionModal');
+  const btnModeMission = document.getElementById('btnModeMission');
+  const btnCloseMission = document.getElementById('btnCloseMission');
+  const btnModeSoon1 = document.getElementById('btnModeSoon1');
+  const btnModeSoon2 = document.getElementById('btnModeSoon2');
   const levelCardsGrid = document.getElementById('levelCardsGrid');
   const totalStarsReadout = document.getElementById('totalStarsReadout');
+  const missionStarsReadout = document.getElementById('missionStarsReadout');
+  const lobbyAdventureOrbs = document.getElementById('lobbyAdventureOrbs');
   const btnPlayAdventure = document.getElementById('btnPlayAdventure');
   const adventureStatsReadout = document.getElementById('adventureStatsReadout');
   const btnLevelSelectHelp = document.getElementById('btnLevelSelectHelp');
@@ -45,12 +52,7 @@ function boot() {
   const btnConfirmReset = document.getElementById('btnConfirmReset');
   const btnCancelReset = document.getElementById('btnCancelReset');
 
-  const pauseOverlay = document.getElementById('pauseOverlay');
-  const pauseLevelTitle = document.getElementById('pauseLevelTitle');
-  const btnResumeGame = document.getElementById('btnResumeGame');
-  const btnPauseRestart = document.getElementById('btnPauseRestart');
-  const btnPauseLevelSelect = document.getElementById('btnPauseLevelSelect');
-  const btnPauseHome = document.getElementById('btnPauseHome');
+
 
   const gameOverlay = document.getElementById('gameOverlay');
   const overlayBadge = document.getElementById('overlayBadge');
@@ -70,16 +72,28 @@ function boot() {
   const btnToggleMic = document.getElementById('btnToggleMic');
   const micDot = document.getElementById('micDot');
   const micLabel = document.getElementById('micLabel');
-  const btnToggleMicMobile = document.getElementById('btnToggleMicMobile');
-  const micDotMobile = document.getElementById('micDotMobile');
-  const micLabelMobile = document.getElementById('micLabelMobile');
-  const btnMute = document.getElementById('btnMute');
-  const iconSfxOn = document.getElementById('iconSfxOn');
-  const iconSfxOff = document.getElementById('iconSfxOff');
-  const btnPause = document.getElementById('btnPause');
-  const btnPauseMobile = document.getElementById('btnPauseMobile');
-  const btnRestart = document.getElementById('btnRestart');
-  const btnHelp = document.getElementById('btnHelp');
+  const btnSettings = document.getElementById('btnSettings');
+  const btnSettingsMobile = document.getElementById('btnSettingsMobile');
+  const btnLevelSelectSettings = document.getElementById('btnLevelSelectSettings');
+  const settingsModal = document.getElementById('settingsModal');
+  const settingsSubtitle = document.getElementById('settingsSubtitle');
+  const settingsGameActions = document.getElementById('settingsGameActions');
+  const settingsMenuFooter = document.getElementById('settingsMenuFooter');
+  const btnCloseSettings = document.getElementById('btnCloseSettings');
+  const btnOkSettings = document.getElementById('btnOkSettings');
+  const btnTestSfx = document.getElementById('btnTestSfx');
+  const btnResetAudio = document.getElementById('btnResetAudio');
+  const btnSettingsHelp = document.getElementById('btnSettingsHelp');
+  const btnSettingsResume = document.getElementById('btnSettingsResume');
+  const btnSettingsRestart = document.getElementById('btnSettingsRestart');
+  const btnSettingsLevelSelect = document.getElementById('btnSettingsLevelSelect');
+  const btnSettingsHome = document.getElementById('btnSettingsHome');
+  const sliderMaster = document.getElementById('sliderMaster');
+  const sliderBgm = document.getElementById('sliderBgm');
+  const sliderSfx = document.getElementById('sliderSfx');
+  const valMaster = document.getElementById('valMaster');
+  const valBgm = document.getElementById('valBgm');
+  const valSfx = document.getElementById('valSfx');
   const helpModal = document.getElementById('helpModal');
   const btnCloseHelp = document.getElementById('btnCloseHelp');
   const btnOkHelp = document.getElementById('btnOkHelp');
@@ -118,15 +132,11 @@ function boot() {
     onToast: showToast,
     onMicStatusChange(active) {
       if (active) {
-        micDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        micDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
         micLabel.textContent = 'Mic Aktif';
-        micDotMobile.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
-        micLabelMobile.textContent = 'Aktif';
       } else {
-        micDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        micDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
         micLabel.textContent = 'Mic Mati';
-        micDotMobile.className = 'w-2 h-2 rounded-full bg-slate-400';
-        micLabelMobile.textContent = 'Mic';
         whistleLivePill.classList.add('hidden');
       }
     },
@@ -298,7 +308,7 @@ function boot() {
       overlayBadge.textContent = meta.isNewBest ? 'Semua Level Selesai • Rekor Baru!' : 'Semua Level Selesai';
       overlayTitle.textContent = 'Penjelajah Rimba Bayangan!';
       renderStarResult(meta);
-      overlayDesc.innerHTML = `Selamat! Kamu menuntaskan seluruh 5 level <strong>Kage Whistle</strong> dengan skor <strong>${meta.finalScore}</strong>. Coba juga Mode Adventure (Malam Hari)!`;
+      overlayDesc.innerHTML = `Selamat! Kamu menuntaskan seluruh 6 level Mission <strong>Kage Whistle</strong> dengan skor <strong>${meta.finalScore}</strong>. Coba juga Mode Adventure (Malam Hari)!`;
       overlayLegend.classList.add('hidden');
       btnStartMic.textContent = 'Ulang Level Ini';
       btnStartStage.textContent = 'Pilih Level';
@@ -312,9 +322,11 @@ function boot() {
   function renderLevelSelect() {
     let totalStars = 0;
     progress.levels.forEach(lv => { totalStars += lv.stars; });
-    totalStarsReadout.textContent = `${totalStars} / ${LEVELS.length * 3}`;
-
-    adventureStatsReadout.textContent = `Gema Malam: ${progress.adventure.bestOrbs}/${ADVENTURE_WORLD.orbs.length} • Monumen: ${progress.adventure.shrinesLit}/${ADVENTURE_WORLD.shrines.length}`;
+    const starsStr = `${totalStars} / ${LEVELS.length * 3}`;
+    totalStarsReadout.textContent = starsStr;
+    missionStarsReadout.textContent = starsStr;
+    lobbyAdventureOrbs.textContent = `${progress.adventure.bestOrbs}/${ADVENTURE_WORLD.orbs.length}`;
+    adventureStatsReadout.textContent = `Mode bebas tanpa matahari • Gema ${progress.adventure.bestOrbs}/${ADVENTURE_WORLD.orbs.length} • Monumen ${progress.adventure.shrinesLit}/${ADVENTURE_WORLD.shrines.length}`;
 
     levelCardsGrid.innerHTML = '';
     LEVELS.forEach((tpl, idx) => {
@@ -350,7 +362,8 @@ function boot() {
         card.addEventListener('click', () => {
           audioEngine.ensureSfxCtx();
           audioEngine.sfxEnter();
-          levelSelectScreen.classList.add('hidden');
+          missionModal.classList.add('hidden');
+          lobbyScreen.classList.add('hidden');
           inGameHud.classList.remove('hidden');
           game.state.pendingPlayType = 'challenge';
           game.state.pendingLevelIdx = idx;
@@ -366,7 +379,8 @@ function boot() {
   function openLevelSelect() {
     hideOverlay();
     hideToast();
-    pauseOverlay.classList.add('hidden');
+    settingsModal.classList.add('hidden');
+    missionModal.classList.add('hidden');
     homeScreen.classList.add('hidden');
     loadingScreen.classList.add('hidden');
     inGameHud.classList.add('hidden');
@@ -375,21 +389,10 @@ function boot() {
     btnAskReset.classList.remove('hidden');
     game.state.mode = 'level_select';
     renderLevelSelect();
-    levelSelectScreen.classList.remove('hidden');
+    lobbyScreen.classList.remove('hidden');
   }
 
-  function pauseGame() {
-    if (game.state.mode !== 'playing') return;
-    game.state.mode = 'paused';
-    pauseLevelTitle.textContent = game.state.worldConfig.name;
-    pauseOverlay.classList.remove('hidden');
-  }
 
-  function resumeGame() {
-    if (game.state.mode !== 'paused') return;
-    pauseOverlay.classList.add('hidden');
-    game.state.mode = 'playing';
-  }
 
   function triggerEnterFromHome() {
     if (game.state.mode !== 'home') return;
@@ -425,11 +428,33 @@ function boot() {
   // --- Event Listeners ---
   homeScreen.addEventListener('click', triggerEnterFromHome);
 
+  btnModeMission.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.sfxEnter();
+    renderLevelSelect();
+    lobbyScreen.classList.add('hidden');
+    missionModal.classList.remove('hidden');
+  });
+
+  btnCloseMission.addEventListener('click', () => {
+    missionModal.classList.add('hidden');
+    lobbyScreen.classList.remove('hidden');
+  });
+
+  btnModeSoon1.addEventListener('click', () => {
+    showToast('Mode Baru sedang disiapkan untuk pembaruan berikutnya!');
+  });
+
+  btnModeSoon2.addEventListener('click', () => {
+    showToast('Tantangan Ekstra akan segera hadir di versi selanjutnya!');
+  });
+
   btnPlayAdventure.addEventListener('click', () => {
     audioEngine.ensureSfxCtx();
     audioEngine.initAmbience();
     audioEngine.sfxEnter();
-    levelSelectScreen.classList.add('hidden');
+    missionModal.classList.add('hidden');
+    lobbyScreen.classList.add('hidden');
     inGameHud.classList.remove('hidden');
     game.state.pendingPlayType = 'adventure';
     game.loadAdventureWorld();
@@ -439,7 +464,8 @@ function boot() {
 
   btnLevelSelectHelp.addEventListener('click', () => helpModal.classList.remove('hidden'));
   btnBackHomeFromSelect.addEventListener('click', () => {
-    levelSelectScreen.classList.add('hidden');
+    missionModal.classList.add('hidden');
+    lobbyScreen.classList.add('hidden');
     game.loadChallengeLevel(0);
     game.state.mode = 'home';
     homeScreen.classList.remove('hidden');
@@ -468,23 +494,7 @@ function boot() {
     showToast('Progres permainan berhasil direset.');
   });
 
-  btnPause.addEventListener('click', pauseGame);
-  btnPauseMobile.addEventListener('click', pauseGame);
-  btnResumeGame.addEventListener('click', resumeGame);
-  btnPauseRestart.addEventListener('click', () => {
-    pauseOverlay.classList.add('hidden');
-    if (game.state.playType === 'adventure') game.loadAdventureWorld();
-    else game.loadChallengeLevel(game.state.levelIdx);
-    game.state.mode = 'playing';
-  });
-  btnPauseLevelSelect.addEventListener('click', openLevelSelect);
-  btnPauseHome.addEventListener('click', () => {
-    pauseOverlay.classList.add('hidden');
-    inGameHud.classList.add('hidden');
-    game.loadChallengeLevel(0);
-    game.state.mode = 'home';
-    homeScreen.classList.remove('hidden');
-  });
+
 
   btnTestMicInline.addEventListener('click', async () => {
     audioEngine.ensureSfxCtx();
@@ -532,28 +542,105 @@ function boot() {
     }
   });
 
-  const handleToggleMic = async () => {
+  btnToggleMic.addEventListener('click', async () => {
     if (audioEngine.state.micActive) audioEngine.stopMicrophone();
     else await audioEngine.startMicrophone();
-  };
-  btnToggleMic.addEventListener('click', handleToggleMic);
-  btnToggleMicMobile.addEventListener('click', handleToggleMic);
-
-  btnMute.addEventListener('click', () => {
-    const muted = audioEngine.toggleMute();
-    iconSfxOn.classList.toggle('hidden', muted);
-    iconSfxOff.classList.toggle('hidden', !muted);
   });
 
-  btnRestart.addEventListener('click', () => {
+  // --- Audio Settings Logic ---
+  function syncAudioSettingsUI() {
+    const s = progress.settings || { master: 1.0, bgm: 0.8, sfx: 1.0 };
+    const mPct = Math.round(s.master * 100);
+    const bPct = Math.round(s.bgm * 100);
+    const xPct = Math.round(s.sfx * 100);
+    sliderMaster.value = String(mPct);
+    sliderBgm.value = String(bPct);
+    sliderSfx.value = String(xPct);
+    valMaster.textContent = `${mPct}%`;
+    valBgm.textContent = `${bPct}%`;
+    valSfx.textContent = `${xPct}%`;
+    audioEngine.setVolumes(s);
+  }
+
+  let pausedBySettings = false;
+
+  function openSettingsModal() {
+    syncAudioSettingsUI();
+    const inActivePlay = game.state.mode === 'playing' || game.state.mode === 'paused';
+    if (game.state.mode === 'playing') {
+      game.state.mode = 'paused';
+      pausedBySettings = true;
+    } else {
+      pausedBySettings = false;
+    }
+    settingsSubtitle.textContent = inActivePlay ? game.state.worldConfig.name : 'Pengaturan Audio';
+    settingsGameActions.classList.toggle('hidden', !inActivePlay);
+    settingsMenuFooter.classList.toggle('hidden', inActivePlay);
+    settingsModal.classList.remove('hidden');
+  }
+
+  function closeSettingsModal() {
+    settingsModal.classList.add('hidden');
+    if (pausedBySettings && game.state.mode === 'paused') {
+      game.state.mode = 'playing';
+    }
+    pausedBySettings = false;
+  }
+
+  function onVolumeInput() {
+    progress.settings = {
+      master: Number(sliderMaster.value) / 100,
+      bgm: Number(sliderBgm.value) / 100,
+      sfx: Number(sliderSfx.value) / 100
+    };
+    valMaster.textContent = `${sliderMaster.value}%`;
+    valBgm.textContent = `${sliderBgm.value}%`;
+    valSfx.textContent = `${sliderSfx.value}%`;
+    audioEngine.setVolumes(progress.settings);
+    saveProgress(progress);
+  }
+
+  sliderMaster.addEventListener('input', onVolumeInput);
+  sliderBgm.addEventListener('input', onVolumeInput);
+  sliderSfx.addEventListener('input', onVolumeInput);
+
+  btnSettings.addEventListener('click', openSettingsModal);
+  btnSettingsMobile.addEventListener('click', openSettingsModal);
+  btnLevelSelectSettings.addEventListener('click', openSettingsModal);
+  btnCloseSettings.addEventListener('click', closeSettingsModal);
+  btnOkSettings.addEventListener('click', closeSettingsModal);
+  btnSettingsResume.addEventListener('click', closeSettingsModal);
+  btnSettingsRestart.addEventListener('click', () => {
+    pausedBySettings = false;
+    settingsModal.classList.add('hidden');
     audioEngine.ensureSfxCtx();
     if (game.state.playType === 'adventure') game.loadAdventureWorld();
     else game.loadChallengeLevel(game.state.levelIdx);
     game.state.mode = 'playing';
-    hideOverlay();
   });
-
-  btnHelp.addEventListener('click', () => helpModal.classList.remove('hidden'));
+  btnSettingsLevelSelect.addEventListener('click', () => {
+    pausedBySettings = false;
+    openLevelSelect();
+  });
+  btnSettingsHome.addEventListener('click', () => {
+    pausedBySettings = false;
+    settingsModal.classList.add('hidden');
+    inGameHud.classList.add('hidden');
+    game.loadChallengeLevel(0);
+    game.state.mode = 'home';
+    homeScreen.classList.remove('hidden');
+  });
+  btnSettingsHelp.addEventListener('click', () => helpModal.classList.remove('hidden'));
+  btnTestSfx.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.sfxOrb();
+  });
+  btnResetAudio.addEventListener('click', () => {
+    progress.settings = { master: 1.0, bgm: 0.8, sfx: 1.0 };
+    saveProgress(progress);
+    syncAudioSettingsUI();
+    audioEngine.sfxEnter();
+  });
   btnCloseHelp.addEventListener('click', () => helpModal.classList.add('hidden'));
   btnOkHelp.addEventListener('click', () => helpModal.classList.add('hidden'));
   btnCloseToast.addEventListener('click', hideToast);
@@ -565,12 +652,16 @@ function boot() {
       return;
     }
     if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (!settingsModal.classList.contains('hidden')) {
+        closeSettingsModal();
+        return;
+      }
       if (!helpModal.classList.contains('hidden')) {
         helpModal.classList.add('hidden');
         return;
       }
-      if (game.state.mode === 'playing') pauseGame();
-      else if (game.state.mode === 'paused') resumeGame();
+      if (game.state.mode === 'playing') openSettingsModal();
+      else if (game.state.mode === 'paused') closeSettingsModal();
       return;
     }
     if (['ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -592,6 +683,7 @@ function boot() {
   window.addEventListener('resize', handleResize);
 
   // Boot
+  syncAudioSettingsUI();
   game.loadChallengeLevel(0);
   game.state.mode = 'home';
   handleResize();

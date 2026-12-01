@@ -18,7 +18,12 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     missFrames: 0,
     lastCandidateHz: 0,
     activeZone: 'none', // 'none' | 'glide' | 'lift'
-    sfxMuted: false
+    sfxMuted: false,
+    volumes: {
+      master: 1.0,
+      bgm: 0.8,
+      sfx: 1.0
+    }
   };
 
   const ambience = {
@@ -48,6 +53,8 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
 
   function playTone(freq, duration, type = 'sine', gainVal = 0.08, slideTo = null) {
     if (audio.sfxMuted) return;
+    const effGain = gainVal * audio.volumes.master * audio.volumes.sfx;
+    if (effGain <= 0.0005) return;
     ensureSfxCtx();
     if (!audio.sfxCtx) return;
     const now = audio.sfxCtx.currentTime;
@@ -56,8 +63,8 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-    gain.gain.setValueAtTime(gainVal, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    gain.gain.setValueAtTime(effGain, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
     osc.connect(gain);
     gain.connect(audio.sfxCtx.destination);
     osc.start(now);
@@ -332,8 +339,9 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     ambience.isNight = Boolean(isNight);
     if (!ambience.initialized || !audio.sfxCtx) return;
     const now = audio.sfxCtx.currentTime;
-    const shouldPlay = !audio.sfxMuted && isPlaying;
-    ambience.masterGain.gain.setTargetAtTime(shouldPlay ? 1.0 : 0.0001, now, 0.2);
+    const bgmLevel = audio.volumes.master * audio.volumes.bgm;
+    const shouldPlay = !audio.sfxMuted && isPlaying && bgmLevel > 0.001;
+    ambience.masterGain.gain.setTargetAtTime(shouldPlay ? bgmLevel : 0.0001, now, 0.12);
     if (!shouldPlay) return;
 
     if (isNight) {
@@ -535,6 +543,17 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     startMicrophone,
     stopMicrophone,
     updateAudioAnalysis,
+    setVolumes(next) {
+      if (typeof next.master === 'number') audio.volumes.master = Math.max(0, Math.min(1, next.master));
+      if (typeof next.bgm === 'number') audio.volumes.bgm = Math.max(0, Math.min(1, next.bgm));
+      if (typeof next.sfx === 'number') audio.volumes.sfx = Math.max(0, Math.min(1, next.sfx));
+      if (ambience.initialized && audio.sfxCtx) {
+        const now = audio.sfxCtx.currentTime;
+        const bgmLevel = audio.volumes.master * audio.volumes.bgm;
+        const shouldPlay = !audio.sfxMuted && ambience.isPlaying && bgmLevel > 0.001;
+        ambience.masterGain.gain.setTargetAtTime(shouldPlay ? bgmLevel : 0.0001, now, 0.08);
+      }
+    },
     toggleMute() {
       audio.sfxMuted = !audio.sfxMuted;
       return audio.sfxMuted;

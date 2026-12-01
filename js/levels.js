@@ -214,6 +214,56 @@ export const LEVELS = [
       { x: 1822, y: 395 },
       { x: 1960, y: 350 }
     ]
+  },
+  {
+    id: 5,
+    shortName: 'Gerhana Rimba',
+    name: 'Level 6 • Gerhana Rimba',
+    worldW: 2400,
+    parTime: 78,
+    skyTop: '#140b24',
+    skyMid: '#36193b',
+    skyBot: '#612a36',
+    mistColor: 'rgba(244, 114, 182, 0.10)',
+    sunColor: '#fda4af',
+    sunBaseAngle: 0.24,
+    sunSwingAmp: 0.30,
+    sunSwingSpeed: 0.56,
+    start: { x: 96, y: 616 },
+    portal: { x: 2305, y: 285, r: 34 },
+    trees: [
+      { x: 105, canopyY: 375, rx: 74, ry: 54, trunkW: 20, seed: 24 },
+      { x: 560, canopyY: 335, rx: 64, ry: 48, trunkW: 18, seed: 25 },
+      { x: 1030, canopyY: 315, rx: 64, ry: 48, trunkW: 18, seed: 26 },
+      { x: 1510, canopyY: 330, rx: 64, ry: 48, trunkW: 18, seed: 27 },
+      { x: 1960, canopyY: 300, rx: 66, ry: 48, trunkW: 18, seed: 28 },
+      { x: 2295, canopyY: 260, rx: 76, ry: 54, trunkW: 20, seed: 29 }
+    ],
+    clouds: [
+      { x: 120, y: 96, rx: 108, ry: 30, speed: 88 },
+      { x: 640, y: 128, rx: 118, ry: 32, speed: 78 },
+      { x: 1180, y: 104, rx: 112, ry: 30, speed: 92 },
+      { x: 1720, y: 136, rx: 116, ry: 32, speed: 82 },
+      { x: 2180, y: 108, rx: 106, ry: 30, speed: 90 }
+    ],
+    rocks: [
+      { x: 310, y: GROUND_Y - 98, w: 70, h: 98 },
+      { x: 785, y: GROUND_Y - 122, w: 76, h: 122 },
+      { x: 1255, y: GROUND_Y - 132, w: 78, h: 132 },
+      { x: 1725, y: GROUND_Y - 124, w: 74, h: 124 },
+      { x: 2115, y: GROUND_Y - 114, w: 72, h: 114 }
+    ],
+    orbs: [
+      { x: 345, y: 430 },
+      { x: 560, y: 500 },
+      { x: 823, y: 392 },
+      { x: 1030, y: 470 },
+      { x: 1294, y: 378 },
+      { x: 1510, y: 480 },
+      { x: 1762, y: 390 },
+      { x: 1960, y: 455 },
+      { x: 2151, y: 365 }
+    ]
   }
 ];
 

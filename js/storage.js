@@ -16,6 +16,11 @@ export function createDefaultProgress() {
     adventure: {
       bestOrbs: 0,
       shrinesLit: 0
+    },
+    settings: {
+      master: 1.0,
+      bgm: 0.8,
+      sfx: 1.0
     }
   };
 }
@@ -41,6 +46,10 @@ export function loadProgress() {
       adventure: {
         ...def.adventure,
         ...(parsed.adventure || {})
+      },
+      settings: {
+        ...def.settings,
+        ...(parsed.settings || {})
       }
     };
   } catch (err) {

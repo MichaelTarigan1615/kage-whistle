@@ -21,23 +21,96 @@ canvas {
   touch-action: none;
 }
 .glass-hud {
-  background: rgba(8, 15, 24, 0.52);
+  background: rgba(8, 15, 24, 0.56);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-.glass-modal {
-  background: rgba(10, 18, 28, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
+.glass-modal {
+  background: rgba(10, 18, 28, 0.90);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* Diegetic Forest Lobby: Hanging Wood Plaque (Left Canopy) */
+.wood-plaque {
+  background: linear-gradient(180deg, rgba(66, 44, 30, 0.92) 0%, rgba(42, 27, 19, 0.95) 100%);
+  border: 2px solid rgba(161, 118, 82, 0.45);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 200, 0.18);
+}
+
+/* Diegetic Forest Lobby: Ancient Mossy Stone Monolith (Right) */
+.stone-monolith {
+  background: linear-gradient(180deg, rgba(30, 44, 52, 0.92) 0%, rgba(16, 26, 33, 0.96) 100%);
+  border: 2px solid rgba(148, 184, 174, 0.28);
+  border-radius: 36px 36px 24px 24px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), inset 0 2px 0 rgba(167, 243, 208, 0.18);
+}
+
+/* Carved Stone Mode Buttons inside Monolith */
+.stone-btn {
+  background: linear-gradient(180deg, rgba(46, 67, 76, 0.92) 0%, rgba(27, 42, 50, 0.96) 100%);
+  border: 1.5px solid rgba(148, 195, 182, 0.30);
+  box-shadow: 0 6px 0 rgba(9, 17, 22, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.stone-btn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.78);
+  box-shadow: 0 8px 18px rgba(16, 185, 129, 0.25), 0 6px 0 rgba(9, 17, 22, 0.9);
+}
+.stone-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(9, 17, 22, 0.9);
+}
+
+.stone-btn-night {
+  background: linear-gradient(180deg, rgba(30, 49, 77, 0.92) 0%, rgba(18, 30, 52, 0.96) 100%);
+  border: 1.5px solid rgba(125, 211, 252, 0.32);
+}
+.stone-btn-night:hover {
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 8px 18px rgba(56, 189, 248, 0.25), 0 6px 0 rgba(9, 17, 22, 0.9);
+}
+
+.stone-btn-locked {
+  background: linear-gradient(180deg, rgba(24, 34, 42, 0.78) 0%, rgba(15, 23, 30, 0.85) 100%);
+  border: 1.5px dashed rgba(148, 163, 184, 0.22);
+  box-shadow: 0 4px 0 rgba(9, 15, 20, 0.65);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.stone-btn-locked:hover {
+  border-color: rgba(148, 163, 184, 0.42);
+  background: linear-gradient(180deg, rgba(30, 42, 52, 0.85) 0%, rgba(18, 28, 36, 0.9) 100%);
+}
+
+/* Bottom Forest Lantern/Stone Utility Orbs (Settings / Panduan / Home) */
+.stone-orb-btn {
+  background: linear-gradient(180deg, rgba(34, 52, 58, 0.92) 0%, rgba(17, 28, 34, 0.96) 100%);
+  border: 1.5px solid rgba(167, 243, 208, 0.26);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition: transform 0.15s ease, border-color 0.18s ease;
+}
+.stone-orb-btn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.75);
+}
+
 @keyframes breathe {
   0%, 100% { opacity: 0.42; letter-spacing: 0.24em; }
   50% { opacity: 0.96; letter-spacing: 0.28em; }
 }
 .animate-breathe {
   animation: breathe 2.6s ease-in-out infinite;
+}
+@keyframes gentleSway {
+  0%, 100% { transform: rotate(-0.8deg); }
+  50% { transform: rotate(0.8deg); }
+}
+.animate-sway {
+  transform-origin: top center;
+  animation: gentleSway 5.5s ease-in-out infinite;
 }
 .facing-pill-active {
   background: rgba(52, 211, 153, 0.26) !important;

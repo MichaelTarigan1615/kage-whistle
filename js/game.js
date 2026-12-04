@@ -1,13 +1,14 @@
-// js/game.js — Logika Inti Permainan, Fisika, Bayangan Dinamis, Mode Tantangan (5 Level) & Mode Adventure (Malam)
+// js/game.js — Logika Permainan: Survival (6 Level Pagi/Siang) & Endless Night Adventure
 
 import {
   WORLD_H,
   GROUND_Y,
   LEVELS,
-  ADVENTURE_WORLD,
+  ADVENTURE_CONFIG,
+  generateAdventureChunk,
   createFireflies,
   createGrassBlades,
-  createNightStars
+  createMorningFog
 } from './levels.js';
 import { saveProgress } from './storage.js';
 import { renderWorld } from './renderer.js';
@@ -30,10 +31,8 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
   };
 
   const state = {
-    mode: 'home', // 'home' | 'loading' | 'level_select' | 'tutorial' | 'playing' | 'paused' | 'level_clear' | 'gameover' | 'victory'
-    playType: 'challenge', // 'challenge' | 'adventure'
-    pendingPlayType: 'challenge',
-    pendingLevelIdx: 0,
+    mode: 'home', // 'home' | 'loading' | 'level_select' | 'level_guide' | 'playing' | 'paused' | 'level_clear' | 'gameover' | 'victory'
+    playType: 'survival', // 'survival' | 'adventure'
     levelIdx: 0,
     worldW: 1440,
     worldConfig: LEVELS[0],
@@ -41,18 +40,19 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     levelElapsed: 0,
     energy: 100,
     shadowSource: 'pohon',
-    sunAngle: -0.18,
+    sunAngle: -0.20,
     player: { x: 105, y: 616, vx: 0, vy: 0, r: 19, facing: 1, trail: [] },
     trees: [],
     clouds: [],
     rocks: [],
     orbs: [],
-    shrines: [],
     portal: null,
     fireflies: [],
     grass: [],
-    stars: [],
+    fogBands: [],
     particles: [],
+    chunkCache: new Map(),
+    lastChunkSpanKey: '',
     lastTime: 0,
     rafId: null,
     time: 0
@@ -78,9 +78,31 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     callbacks.onFacingChange?.(state.player.facing);
   }
 
-  function loadChallengeLevel(idx) {
+  function syncEndlessChunks() {
+    const cw = ADVENTURE_CONFIG.chunkW;
+    const minIdx = Math.floor((cam.x - cw) / cw);
+    const maxIdx = Math.ceil((cam.x + cam.viewW + cw) / cw);
+    const key = `${minIdx}:${maxIdx}`;
+    if (key === state.lastChunkSpanKey) return;
+    state.lastChunkSpanKey = key;
+
+    const trees = [];
+    const rocks = [];
+    for (let idx = minIdx; idx <= maxIdx; idx++) {
+      if (!state.chunkCache.has(idx)) {
+        state.chunkCache.set(idx, generateAdventureChunk(idx));
+      }
+      const ch = state.chunkCache.get(idx);
+      trees.push(...ch.trees);
+      rocks.push(...ch.rocks);
+    }
+    state.trees = trees;
+    state.rocks = rocks;
+  }
+
+  function loadSurvivalLevel(idx) {
     const tpl = LEVELS[idx];
-    state.playType = 'challenge';
+    state.playType = 'survival';
     state.levelIdx = idx;
     state.worldConfig = tpl;
     state.worldW = tpl.worldW;
@@ -95,30 +117,31 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     state.clouds = tpl.clouds.map(c => ({ ...c }));
     state.rocks = tpl.rocks.map(r => ({ ...r }));
     state.orbs = tpl.orbs.map(o => ({ x: o.x, y: o.y, collected: false }));
-    state.shrines = [];
     state.fireflies = createFireflies(tpl.worldW);
     state.grass = createGrassBlades(tpl.worldW);
-    state.stars = [];
+    state.fogBands = tpl.timeOfDay === 'morning' ? createMorningFog(tpl.worldW) : [];
     state.particles = [];
+    state.chunkCache.clear();
+    state.lastChunkSpanKey = '';
 
     setFacing(1);
     cam.x = 0;
     callbacks.onWorldLoaded?.({
-      playType: 'challenge',
+      playType: 'survival',
       levelIdx: idx,
       totalLevels: LEVELS.length,
       name: tpl.name,
-      totalOrbs: state.orbs.length,
-      totalShrines: 0
+      zoneLabel: tpl.zoneLabel,
+      totalOrbs: state.orbs.length
     });
     callbacks.onEnergyUpdate?.(100, false);
   }
 
   function loadAdventureWorld() {
-    const tpl = ADVENTURE_WORLD;
+    const tpl = ADVENTURE_CONFIG;
     state.playType = 'adventure';
     state.worldConfig = tpl;
-    state.worldW = tpl.worldW;
+    state.worldW = 999999;
     state.levelScore = 0;
     state.levelElapsed = 0;
     state.energy = 100;
@@ -126,25 +149,29 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     state.sunAngle = 0;
     state.player = { x: tpl.start.x, y: tpl.start.y, vx: 0, vy: 0, r: 19, facing: 1, trail: [] };
     state.portal = null;
-    state.trees = tpl.trees.map(t => ({ ...t }));
-    state.clouds = tpl.clouds.map(c => ({ ...c }));
-    state.rocks = tpl.rocks.map(r => ({ ...r }));
-    state.orbs = tpl.orbs.map(o => ({ x: o.x, y: o.y, collected: false }));
-    state.shrines = tpl.shrines.map(sh => ({ ...sh, lit: false }));
-    state.fireflies = createFireflies(tpl.worldW);
-    state.grass = createGrassBlades(tpl.worldW);
-    state.stars = createNightStars(tpl.worldW);
+    state.orbs = [];
+    state.fogBands = [];
     state.particles = [];
+    state.chunkCache.clear();
+    state.lastChunkSpanKey = '';
+
+    // Clouds drift relative to camera span in endless mode
+    state.clouds = [
+      { x: 180, y: 110, rx: 120, ry: 30, speed: 18 },
+      { x: 760, y: 142, rx: 136, ry: 34, speed: 14 },
+      { x: 1340, y: 108, rx: 124, ry: 32, speed: 20 }
+    ];
 
     setFacing(1);
     cam.x = 0;
+    syncEndlessChunks();
     callbacks.onWorldLoaded?.({
       playType: 'adventure',
       levelIdx: 0,
       totalLevels: LEVELS.length,
       name: tpl.name,
-      totalOrbs: state.orbs.length,
-      totalShrines: state.shrines.length
+      zoneLabel: 'Malam',
+      totalOrbs: 0
     });
     callbacks.onEnergyUpdate?.(100, true);
   }
@@ -175,7 +202,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     return dx * dx + dy * dy < r * r;
   }
 
-  function handleChallengeComplete() {
+  function handleSurvivalComplete() {
     const tpl = LEVELS[state.levelIdx];
     const orbsCollected = state.orbs.filter(o => o.collected).length;
     const allOrbs = orbsCollected === state.orbs.length;
@@ -213,40 +240,71 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
       isNewBest
     };
 
-    callbacks.onChallengeComplete?.(state.levelIdx < LEVELS.length - 1 ? 'level_clear' : 'victory', meta);
+    callbacks.onSurvivalComplete?.(state.levelIdx < LEVELS.length - 1 ? 'level_clear' : 'victory', meta);
   }
 
   function update(dt) {
-    const isNight = Boolean(state.worldConfig.isNight);
-    audioEngine.updateAmbience(state.mode === 'playing', isNight, state.shadowSource, state.energy);
+    const cfg = state.worldConfig;
+    const isNight = Boolean(cfg.isNight);
+    const isEndless = Boolean(cfg.isEndless);
+
+    // Backsound aktif di Homescreen, Lobby, Guide, dan Playing (hening hanya saat Paused)
+    const soundActive = state.mode !== 'paused';
+    const soundTheme = (state.mode === 'home' || state.mode === 'loading' || state.mode === 'level_select')
+      ? 'morning'
+      : cfg.timeOfDay;
+    audioEngine.updateAmbience(soundActive, soundTheme);
+
     if (state.mode === 'paused') return;
 
     state.time += dt;
     const activeZone = audioEngine.updateAudioAnalysis();
 
     if (!isNight) {
-      const cfg = state.worldConfig;
       state.sunAngle = cfg.sunBaseAngle + Math.sin(state.time * cfg.sunSwingSpeed) * cfg.sunSwingAmp;
     }
 
-    for (const c of state.clouds) {
-      c.x += c.speed * dt;
-      if (c.x - c.rx > state.worldW + 120) c.x = -c.rx - 120;
+    // Drifting morning fog
+    if (state.fogBands.length > 0) {
+      for (const fg of state.fogBands) {
+        fg.x += fg.speed * dt;
+        if (fg.x - fg.rx > state.worldW + 100) fg.x = -fg.rx - 100;
+      }
     }
 
-    // Smooth Horizontal Camera Follow (berfungsi di level panjang 4-5, Mode Adventure 3600px, dan ponsel)
-    const maxCamX = Math.max(0, state.worldW - cam.viewW);
-    if (maxCamX > 0) {
-      if (state.mode === 'home' || state.mode === 'loading' || state.mode === 'level_select') {
-        const target = (Math.sin(state.time * 0.16) * 0.5 + 0.5) * maxCamX;
-        cam.x += (target - cam.x) * Math.min(1, dt * 2.5);
+    // Drifting clouds (wrap around camera span in Endless Adventure, or worldW in Survival)
+    for (const c of state.clouds) {
+      c.x += c.speed * dt;
+      if (isEndless) {
+        const rightBound = cam.x + cam.viewW + 260;
+        const leftBound = cam.x - 260;
+        if (c.x - c.rx > rightBound) c.x = leftBound - c.rx;
+        else if (c.x + c.rx < leftBound - 120) c.x = rightBound + c.rx;
       } else {
-        const lookAhead = state.player.facing * Math.min(90, cam.viewW * 0.15);
-        const target = Math.max(0, Math.min(maxCamX, state.player.x + lookAhead - cam.viewW * 0.45));
-        cam.x += (target - cam.x) * Math.min(1, dt * 6.5);
+        if (c.x - c.rx > state.worldW + 120) c.x = -c.rx - 120;
       }
+    }
+
+    // Smooth Horizontal Camera Follow
+    if (isEndless) {
+      const lookAhead = state.player.facing * Math.min(95, cam.viewW * 0.16);
+      const target = state.player.x + lookAhead - cam.viewW * 0.45;
+      cam.x += (target - cam.x) * Math.min(1, dt * 6.5);
+      syncEndlessChunks();
     } else {
-      cam.x = 0;
+      const maxCamX = Math.max(0, state.worldW - cam.viewW);
+      if (maxCamX > 0) {
+        if (state.mode === 'home' || state.mode === 'loading' || state.mode === 'level_select') {
+          const target = (Math.sin(state.time * 0.16) * 0.5 + 0.5) * maxCamX;
+          cam.x += (target - cam.x) * Math.min(1, dt * 2.5);
+        } else {
+          const lookAhead = state.player.facing * Math.min(90, cam.viewW * 0.15);
+          const target = Math.max(0, Math.min(maxCamX, state.player.x + lookAhead - cam.viewW * 0.45));
+          cam.x += (target - cam.x) * Math.min(1, dt * 6.5);
+        }
+      } else {
+        cam.x = 0;
+      }
     }
 
     if (state.mode !== 'playing') return;
@@ -265,7 +323,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
       lift = true;
     }
 
-    const speedX = isNight ? 275 : 255;
+    const speedX = isNight ? 280 : 255;
     p.vx += (moveX * speedX - p.vx) * Math.min(1, dt * 10);
 
     if (lift) {
@@ -276,7 +334,9 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     }
 
     p.x += p.vx * dt;
-    p.x = Math.max(p.r + 12, Math.min(state.worldW - p.r - 12, p.x));
+    if (!isEndless) {
+      p.x = Math.max(p.r + 12, Math.min(state.worldW - p.r - 12, p.x));
+    }
     for (const rock of state.rocks) {
       if (circleRectOverlap(p.x, p.y, p.r, rock)) {
         if (p.vx > 0) p.x = rock.x - p.r - 0.5;
@@ -298,12 +358,13 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     p.trail.push({ x: p.x, y: p.y });
     if (p.trail.length > 16) p.trail.shift();
 
-    // Cek bayangan (hanya di Mode Tantangan; Mode Adventure malam hari selalu aman)
+    // Cek bayangan & pengurangan energi (Pagi lebih lambat, Siang lebih cepat; Malam Adventure bebas total)
     if (!isNight) {
       const source = getShadowSource(p.x, p.y);
       state.shadowSource = source;
+      const drain = cfg.drainRate || 22;
       if (source === 'none') {
-        state.energy -= 22 * dt;
+        state.energy -= drain * dt;
         if (Math.random() < 0.35) spawnParticles(p.x, p.y, '#fde047', 1);
       } else if (source === 'awan') {
         state.energy = Math.min(100, state.energy + 20 * dt);
@@ -320,48 +381,24 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
         callbacks.onGameOver?.();
         return;
       }
+
+      for (const orb of state.orbs) {
+        if (!orb.collected && Math.hypot(p.x - orb.x, p.y - orb.y) < p.r + 16) {
+          orb.collected = true;
+          state.levelScore += 100;
+          const collectedCount = state.orbs.filter(o => o.collected).length;
+          audioEngine.sfxOrb();
+          spawnParticles(orb.x, orb.y, '#7dd3fc', 14);
+          callbacks.onOrbCollected?.(collectedCount, state.orbs.length, state.levelScore);
+        }
+      }
+
+      if (state.portal && Math.hypot(p.x - state.portal.x, p.y - state.portal.y) < p.r + state.portal.r) {
+        handleSurvivalComplete();
+        return;
+      }
     } else {
       callbacks.onShadowStatus?.('malam');
-    }
-
-    // Kumpulkan Gema
-    for (const orb of state.orbs) {
-      if (!orb.collected && Math.hypot(p.x - orb.x, p.y - orb.y) < p.r + 16) {
-        orb.collected = true;
-        state.levelScore += 100;
-        const collectedCount = state.orbs.filter(o => o.collected).length;
-        audioEngine.sfxOrb();
-        spawnParticles(orb.x, orb.y, '#7dd3fc', 14);
-        callbacks.onOrbCollected?.(collectedCount, state.orbs.length, state.levelScore);
-
-        if (isNight && collectedCount > progress.adventure.bestOrbs) {
-          progress.adventure.bestOrbs = collectedCount;
-          saveProgress(progress);
-        }
-      }
-    }
-
-    // Monumen Bulan (khusus Mode Adventure)
-    if (isNight) {
-      for (const sh of state.shrines) {
-        if (!sh.lit && Math.hypot(p.x - sh.x, p.y - (sh.y + 18)) < p.r + 36) {
-          sh.lit = true;
-          audioEngine.sfxShrine();
-          spawnParticles(sh.x, sh.y - 12, '#7dd3fc', 22);
-          const litCount = state.shrines.filter(s => s.lit).length;
-          if (litCount > progress.adventure.shrinesLit) {
-            progress.adventure.shrinesLit = litCount;
-            saveProgress(progress);
-          }
-          callbacks.onShrineLit?.(sh.label, litCount, state.shrines.length);
-        }
-      }
-    }
-
-    // Portal Finish (Mode Tantangan)
-    if (!isNight && state.portal && Math.hypot(p.x - state.portal.x, p.y - state.portal.y) < p.r + state.portal.r) {
-      handleChallengeComplete();
-      return;
     }
 
     for (let i = state.particles.length - 1; i >= 0; i--) {
@@ -379,13 +416,16 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     canvas.height = Math.max(240, Math.floor(rect.height * dpr));
     const bottomReserve = isTouch ? Math.round(92 * dpr) : 0;
     const usableH = Math.max(200, canvas.height - bottomReserve);
-    // Skala seragam berbasis tinggi 720px (atau lebar 1440px) agar proporsi 1:1 di semua perangkat
-    cam.scale = Math.max(canvas.width / Math.min(1440, state.worldW), usableH / WORLD_H);
+    cam.scale = Math.max(canvas.width / 1440, usableH / WORLD_H);
     cam.viewW = canvas.width / cam.scale;
     cam.viewH = usableH / cam.scale;
     cam.offsetY = usableH - WORLD_H * cam.scale;
-    const maxCamX = Math.max(0, state.worldW - cam.viewW);
-    cam.x = Math.max(0, Math.min(maxCamX, state.player.x - cam.viewW * 0.45));
+    if (state.worldConfig.isEndless) {
+      syncEndlessChunks();
+    } else {
+      const maxCamX = Math.max(0, state.worldW - cam.viewW);
+      cam.x = Math.max(0, Math.min(maxCamX, state.player.x - cam.viewW * 0.45));
+    }
     render();
   }
 
@@ -410,7 +450,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     state,
     cam,
     setFacing,
-    loadChallengeLevel,
+    loadSurvivalLevel,
     loadAdventureWorld,
     resize,
     render,

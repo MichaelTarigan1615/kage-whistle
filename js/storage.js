@@ -2,24 +2,19 @@
 
 import { LEVELS } from './levels.js';
 
-const SAVE_KEY = 'kage_whistle_save_v2';
+const SAVE_KEY = 'kage_whistle_save_v4';
 
 export function createDefaultProgress() {
   return {
-    hasSeenTutorial: false,
     levels: LEVELS.map((_, i) => ({
       unlocked: i === 0,
       stars: 0,
       bestScore: 0,
       bestTime: null
     })),
-    adventure: {
-      bestOrbs: 0,
-      shrinesLit: 0
-    },
     settings: {
       master: 1.0,
-      bgm: 0.8,
+      bgm: 0.85,
       sfx: 1.0
     }
   };
@@ -27,12 +22,11 @@ export function createDefaultProgress() {
 
 export function loadProgress() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem('kage_whistle_save_v2');
     if (!raw) return createDefaultProgress();
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.levels)) return createDefaultProgress();
 
-    // Migrate cleanly if level count expanded
     const def = createDefaultProgress();
     const mergedLevels = def.levels.map((base, idx) => {
       const saved = parsed.levels[idx];
@@ -41,12 +35,7 @@ export function loadProgress() {
     mergedLevels[0].unlocked = true;
 
     return {
-      hasSeenTutorial: Boolean(parsed.hasSeenTutorial),
       levels: mergedLevels,
-      adventure: {
-        ...def.adventure,
-        ...(parsed.adventure || {})
-      },
       settings: {
         ...def.settings,
         ...(parsed.settings || {})

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Kage Whistle</title>
+  <title>Kage Whistle v4.0</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,25 +17,22 @@
     <canvas id="gameCanvas"></canvas>
   </div>
 
-  <!-- Minimal Floating In-Game HUD (Responsive Desktop + Mobile) -->
+  <!-- Minimal Floating In-Game HUD -->
   <div id="inGameHud" class="hidden fixed inset-0 pointer-events-none z-20 p-3 sm:p-5 flex flex-col justify-between">
-    <!-- Top Floating HUD: Large Desktop Typography + Single Clean Settings Button -->
     <div class="w-full grid grid-cols-1 md:grid-cols-3 items-start gap-2.5 sm:gap-4">
-      <!-- Top-Left: Large HP / Shadow Energy Bar (or Night Mode Badge) + Status -->
+      <!-- Top-Left: Large HP Bar (Survival) or Night Badge (Adventure) + Status -->
       <div class="flex items-start justify-between md:justify-start gap-2.5 w-full">
         <div class="flex flex-col gap-2 flex-1 md:flex-initial max-w-full">
           <div class="glass-hud rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center gap-3 sm:gap-3.5 shadow-xl">
             <div class="text-sm sm:text-base lg:text-lg font-extrabold text-emerald-300 shrink-0 tracking-wide">
               <span id="hudLevel">1/6</span>
             </div>
-            <!-- Challenge Mode Energy Bar -->
             <div id="hudEnergyWrap" class="flex items-center gap-2.5 flex-1">
               <div class="w-full sm:w-52 lg:w-64 h-4 sm:h-5 bg-white/10 rounded-full overflow-hidden border border-white/15 p-[2px]">
                 <div id="hudEnergyBar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-100 rounded-full" style="width: 100%"></div>
               </div>
               <span id="hudEnergyText" class="text-sm sm:text-base lg:text-lg font-mono font-bold text-white w-12 sm:w-14 text-right shrink-0">100%</span>
             </div>
-            <!-- Adventure Mode Calm Moonlit Indicator -->
             <div id="hudAdventureBadge" class="hidden flex items-center gap-2 text-sm sm:text-base lg:text-lg font-bold text-sky-200">
               <span>&#9790; Eksplorasi Bebas</span>
             </div>
@@ -53,7 +50,7 @@
           </div>
         </div>
 
-        <!-- Mobile-Only Single Settings Button beside HP bar -->
+        <!-- Mobile-Only Single Settings Button -->
         <div class="pointer-events-auto flex md:hidden items-center shrink-0">
           <button id="btnSettingsMobile" type="button" class="glass-hud hover:bg-white/15 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-white inline-flex items-center gap-2 shadow-lg transition" title="Settings (Esc)">
             <svg class="w-4 h-4 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -65,10 +62,10 @@
         </div>
       </div>
 
-      <!-- Top-Center: Large Prominent Gema Progress, Shrines (Adventure), & Timer -->
+      <!-- Top-Center: Large Gema Progress & Timer (Hidden in Endless Adventure) -->
       <div class="flex justify-center w-full">
-        <div class="glass-hud rounded-2xl px-5 py-2.5 sm:px-6 sm:py-3 flex items-center gap-4 sm:gap-6 shadow-xl border border-white/15">
-          <div class="flex items-center gap-2.5" title="Progres Pengumpulan Gema">
+        <div id="hudCenterPill" class="glass-hud rounded-2xl px-5 py-2.5 sm:px-6 sm:py-3 flex items-center gap-4 sm:gap-6 shadow-xl border border-white/15">
+          <div id="hudOrbsWrap" class="flex items-center gap-2.5" title="Progres Pengumpulan Gema">
             <span class="w-3.5 h-3.5 rounded-full bg-sky-300 shadow-[0_0_12px_#7dd3fc] shrink-0"></span>
             <div class="flex items-baseline gap-1.5">
               <span id="hudOrbsProgress" class="text-base sm:text-xl lg:text-2xl font-extrabold text-white tracking-wide">0/4</span>
@@ -77,15 +74,7 @@
             <span id="hudScore" class="hidden">0</span>
           </div>
 
-          <div id="hudShrineWrap" class="hidden flex items-center gap-4 sm:gap-6">
-            <div class="h-6 w-px bg-white/15"></div>
-            <div class="flex items-center gap-1.5" title="Monumen Bulan Ditemukan">
-              <span class="text-sky-300 text-base sm:text-xl">&#10022;</span>
-              <span id="hudShrinesProgress" class="text-base sm:text-xl lg:text-2xl font-extrabold text-sky-200">0/3</span>
-            </div>
-          </div>
-
-          <div class="h-6 w-px bg-white/15"></div>
+          <div id="hudOrbsDivider" class="h-6 w-px bg-white/15"></div>
 
           <div class="flex items-center gap-2" title="Waktu Tempuh">
             <svg class="w-5 h-5 sm:w-6 sm:h-6 text-amber-300/90 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -99,7 +88,7 @@
 
       <!-- Top-Right: Single Large Desktop Settings Button -->
       <div class="hidden md:flex pointer-events-auto items-center justify-end">
-        <button id="btnSettings" type="button" class="glass-hud hover:bg-white/15 px-5 py-3 rounded-2xl text-sm lg:text-base font-bold text-white inline-flex items-center gap-2.5 shadow-xl transition shrink-0" title="Pengaturan & Jeda (Esc)">
+        <button id="btnSettings" type="button" class="glass-hud hover:bg-white/15 px-5 py-3 rounded-2xl text-sm lg:text-base font-bold text-white inline-flex items-center gap-2.5 shadow-xl transition shrink-0" title="Settings &amp; Jeda (Esc)">
           <svg class="w-5 h-5 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -111,7 +100,6 @@
 
     <!-- Bottom Floating Row: Device-Adaptive Controls -->
     <div class="flex flex-col gap-2 pb-1">
-      <!-- Mobile/Touch Thumb Direction Controls -->
       <div id="mobileTouchControls" class="hidden pointer-events-auto flex items-center justify-between gap-3 w-full">
         <button id="ctrlFaceLeft" type="button" class="glass-hud active:scale-95 flex-1 max-w-[165px] py-3.5 px-4 rounded-2xl text-sm font-semibold text-white/85 flex items-center justify-center gap-2 shadow-lg transition">
           <span class="text-base">&larr;</span>
@@ -124,10 +112,10 @@
       </div>
 
       <div class="flex items-center justify-between px-1">
-        <div id="levelNameFooter" class="text-[10px] sm:text-[11px] font-medium text-white/50 tracking-wider uppercase">
-          Level 1 • Rimba Pagi
+        <div id="levelNameFooter" class="text-[11px] sm:text-xs font-medium text-white/50 tracking-wider uppercase">
+          Level 1 • Fajar Rimba
         </div>
-        <div id="desktopFacingHint" class="hidden sm:block text-[11px] font-medium text-white/45 tracking-wide">
+        <div id="desktopFacingHint" class="hidden sm:block text-xs font-medium text-white/45 tracking-wide">
           A / D • Arah Pandang
         </div>
       </div>
@@ -135,12 +123,11 @@
   </div>
 
   <!-- Floating Toast Banner -->
-  <div id="toastBanner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-md px-4 py-2 rounded-full text-xs font-medium border border-sky-400/40 bg-slate-950/90 text-sky-200 shadow-2xl flex items-center gap-2.5">
+  <div id="toastBanner" class="hidden opacity-0 transition-opacity duration-500 pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-md px-5 py-2 rounded-full text-xs sm:text-sm font-medium border border-sky-400/40 bg-slate-950/90 text-sky-200 shadow-2xl flex items-center">
     <span id="toastText">Pesan sistem</span>
-    <button id="btnCloseToast" type="button" class="text-sky-300 hover:text-white font-bold">&times;</button>
   </div>
 
-  <!-- 1. MINIMALIST FULL-SCREEN HOMESCREEN -->
+  <!-- 1. MINIMALIST FULL-SCREEN HOMESCREEN (v4.0) -->
   <div id="homeScreen" class="fixed inset-0 z-30 flex flex-col items-center justify-center p-6 text-center cursor-pointer bg-gradient-to-b from-slate-950/25 via-transparent to-slate-950/65">
     <h1 class="text-5xl sm:text-7xl md:text-8xl font-extrabold tracking-[0.14em] text-white drop-shadow-[0_8px_36px_rgba(0,0,0,0.65)] mb-8 select-none">
       KAGE WHISTLE
@@ -148,8 +135,8 @@
     <p class="animate-breathe text-xs sm:text-sm md:text-base font-medium uppercase text-white/85 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
       Click to Continue
     </p>
-    <span class="fixed bottom-5 right-6 text-base sm:text-xl lg:text-2xl font-mono font-bold tracking-widest text-white/65 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] pointer-events-none select-none">
-      v3.0
+    <span class="fixed bottom-5 right-6 text-base sm:text-xl lg:text-2xl font-mono font-bold tracking-widest text-white/70 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] pointer-events-none select-none">
+      v4.0
     </span>
   </div>
 
@@ -167,120 +154,88 @@
     </div>
   </div>
 
-  <!-- 3. DIEGETIC ILLUSTRATED FOREST LOBBY (PvZ-Inspired Living World Menu) -->
-  <div id="lobbyScreen" class="hidden fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-7 lg:p-10 overflow-y-auto bg-gradient-to-b from-slate-950/20 via-transparent to-slate-950/55">
-    <!-- Main Asymmetric Split: Left Hanging Wood Sign + Right Mossy Stone Monolith -->
-    <div class="w-full max-w-6xl mx-auto flex-1 flex flex-col md:flex-row items-center md:items-stretch justify-between gap-6 sm:gap-8">
+  <!-- 3. CLEAN ENLARGED DIEGETIC FOREST LOBBY (No Home Button, No Panduan Button) -->
+  <div id="lobbyScreen" class="hidden fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-8 lg:p-12 overflow-y-auto bg-gradient-to-b from-slate-950/15 via-transparent to-slate-950/50">
+    <div class="w-full max-w-6xl mx-auto flex-1 flex flex-col md:flex-row items-center md:items-stretch justify-between gap-8">
 
-      <!-- LEFT: Hanging Carved Wood Plaque suspended from forest canopy -->
-      <div class="flex flex-col items-center md:items-start justify-start w-full md:w-auto md:max-w-xs pt-0 md:pt-2">
-        <!-- Hanging ropes -->
-        <div class="hidden md:flex justify-between w-52 px-6 -mb-1">
-          <div class="w-1 h-10 bg-amber-900/80 shadow"></div>
-          <div class="w-1 h-10 bg-amber-900/80 shadow"></div>
+      <!-- LEFT: Hanging Wood Plaque -->
+      <div class="flex flex-col items-center md:items-start justify-start w-full md:w-auto pt-0 md:pt-2">
+        <div class="hidden md:flex justify-between w-64 px-8 -mb-1">
+          <div class="w-1.5 h-10 bg-amber-900/80 shadow"></div>
+          <div class="w-1.5 h-10 bg-amber-900/80 shadow"></div>
         </div>
 
-        <div class="animate-sway w-full max-w-xs flex flex-col items-center gap-2.5">
-          <!-- Main Wood Sign -->
-          <div class="wood-plaque w-full rounded-2xl px-5 py-4 text-center relative">
-            <div class="flex items-center justify-center gap-2 mb-1">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
-              <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-300">Selamat Datang</span>
-            </div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-wider text-amber-50 drop-shadow">KAGE WHISTLE</h2>
-            <p class="text-xs text-amber-200/75 font-medium mt-0.5">Rimba Bayangan • v3.0</p>
-
-            <!-- Live Progress Summary Badges -->
-            <div class="mt-3 pt-3 border-t border-amber-200/15 flex items-center justify-center gap-4 text-xs font-mono">
+        <div class="animate-sway w-full max-w-xs sm:max-w-sm flex flex-col items-center gap-3">
+          <div class="wood-plaque w-full rounded-2xl px-6 py-5 text-center">
+            <h2 class="text-3xl sm:text-4xl font-extrabold tracking-wider text-amber-50 drop-shadow">KAGE WHISTLE</h2>
+            <div class="mt-3 pt-3 border-t border-amber-200/15 flex items-center justify-center gap-4 text-sm sm:text-base font-mono">
               <span class="text-amber-300 font-bold">&#9733; <span id="totalStarsReadout">0 / 18</span></span>
-              <span class="text-amber-100/30">|</span>
-              <span class="text-sky-300 font-bold">&#9790; <span id="lobbyAdventureOrbs">0/12</span></span>
+              <span class="text-amber-100/30">•</span>
+              <span class="text-amber-200/80 font-bold">v4.0</span>
             </div>
           </div>
 
-          <!-- Secondary Smaller Hanging Wood Strip (Reset Progress) -->
-          <div class="wood-plaque w-[88%] rounded-xl px-4 py-2 text-center">
-            <div id="resetConfirmBox" class="hidden items-center justify-center gap-2 text-xs">
-              <span class="text-rose-300 font-medium">Reset semua progres?</span>
-              <button id="btnConfirmReset" type="button" class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white font-bold hover:bg-rose-400 transition">Ya</button>
-              <button id="btnCancelReset" type="button" class="px-2.5 py-0.5 rounded-full bg-white/15 text-amber-100 hover:bg-white/25 transition">Batal</button>
+          <div class="wood-plaque w-[84%] rounded-xl px-4 py-2.5 text-center">
+            <div id="resetConfirmBox" class="hidden items-center justify-center gap-2 text-xs sm:text-sm">
+              <span class="text-rose-300 font-medium">Reset progres?</span>
+              <button id="btnConfirmReset" type="button" class="px-3 py-0.5 rounded-full bg-rose-500 text-white font-bold hover:bg-rose-400 transition">Ya</button>
+              <button id="btnCancelReset" type="button" class="px-3 py-0.5 rounded-full bg-white/15 text-amber-100 hover:bg-white/25 transition">Batal</button>
             </div>
-            <button id="btnAskReset" type="button" class="text-[11px] font-semibold text-amber-200/80 hover:text-amber-50 tracking-wide transition">
-              Reset Progres Permainan
+            <button id="btnAskReset" type="button" class="text-xs sm:text-sm font-semibold text-amber-200/85 hover:text-amber-50 tracking-wide transition">
+              Reset Progres
             </button>
           </div>
         </div>
       </div>
 
-      <!-- RIGHT: Ancient Mossy Stone Monolith with Stacked Mode Plaques -->
-      <div class="w-full max-w-md md:w-[410px] lg:w-[440px] flex flex-col justify-center my-auto">
-        <div class="stone-monolith p-4 sm:p-5 relative">
-          <!-- Subtle moss crest along top of stone -->
-          <div class="w-28 h-1.5 mx-auto mb-3.5 rounded-full bg-gradient-to-r from-emerald-600/40 via-emerald-400/70 to-emerald-600/40"></div>
+      <!-- RIGHT: Large Clean Mossy Stone Monolith -->
+      <div class="w-full max-w-lg md:w-[490px] lg:w-[540px] flex flex-col justify-center my-auto">
+        <div class="stone-monolith p-5 sm:p-7 relative">
+          <div class="w-32 h-1.5 mx-auto mb-5 rounded-full bg-gradient-to-r from-emerald-600/40 via-emerald-400/70 to-emerald-600/40"></div>
 
-          <div class="flex flex-col gap-3">
-            <!-- 1. MISSION (6 Levels) -->
-            <button id="btnModeMission" type="button" class="stone-btn w-full text-left rounded-2xl px-5 py-4 flex items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="text-xl sm:text-2xl font-extrabold tracking-wider text-white">MISSION</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-400/20 text-emerald-300 border border-emerald-400/40">6 Level</span>
-                </div>
-                <p class="text-xs text-slate-300/85 mt-0.5">Taklukkan 6 hutan bayangan &amp; kumpulkan 18 bintang</p>
+          <div class="flex flex-col gap-3.5">
+            <!-- 1. SURVIVAL (6 Levels: Pagi & Siang) -->
+            <button id="btnModeSurvival" type="button" class="stone-btn w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="text-2xl sm:text-3xl font-extrabold tracking-wider text-white">SURVIVAL</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-emerald-400/20 text-emerald-300 border border-emerald-400/40">6 Level</span>
               </div>
-              <span class="text-emerald-300 text-2xl font-bold">&rsaquo;</span>
+              <span class="text-emerald-300 text-3xl font-bold">&rsaquo;</span>
             </button>
 
-            <!-- 2. ADVENTURE (Free Night Exploration) -->
-            <button id="btnPlayAdventure" type="button" class="stone-btn stone-btn-night w-full text-left rounded-2xl px-5 py-4 flex items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="text-xl sm:text-2xl font-extrabold tracking-wider text-sky-100">ADVENTURE</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-sky-400/20 text-sky-200 border border-sky-400/40">Malam</span>
-                </div>
-                <p id="adventureStatsReadout" class="text-xs text-sky-200/80 mt-0.5">Mode bebas tanpa matahari • Gema 0/12 • Monumen 0/3</p>
+            <!-- 2. ADVENTURE (Endless Night Free Exploration) -->
+            <button id="btnPlayAdventure" type="button" class="stone-btn stone-btn-night w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="text-2xl sm:text-3xl font-extrabold tracking-wider text-sky-100">ADVENTURE</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-sky-400/20 text-sky-200 border border-sky-400/40">Endless Malam</span>
               </div>
-              <span class="text-sky-300 text-2xl font-bold">&rsaquo;</span>
+              <span class="text-sky-300 text-3xl font-bold">&rsaquo;</span>
             </button>
 
-            <!-- 3. COMING SOON SLOT 1 (Reserved for future mode) -->
-            <button id="btnModeSoon1" type="button" class="stone-btn-locked w-full text-left rounded-2xl px-5 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="text-base sm:text-lg font-bold tracking-wider text-slate-400">MODE BARU</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-white/5 text-slate-400 border border-white/10">Segera Hadir</span>
-                </div>
-                <p class="text-[11px] text-slate-500 mt-0.5">Slot mode tambahan untuk pengembangan berikutnya</p>
+            <!-- 3. COMING SOON SLOT 1 -->
+            <button id="btnModeSoon1" type="button" class="stone-btn-locked w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="text-lg sm:text-xl font-bold tracking-wider text-slate-400">MODE BARU</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-white/5 text-slate-400 border border-white/10">Segera Hadir</span>
               </div>
-              <span class="text-slate-500 text-base">&#128274;</span>
+              <span class="text-slate-500 text-lg">&#128274;</span>
             </button>
 
-            <!-- 4. COMING SOON SLOT 2 (Reserved for future mode) -->
-            <button id="btnModeSoon2" type="button" class="stone-btn-locked w-full text-left rounded-2xl px-5 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="text-base sm:text-lg font-bold tracking-wider text-slate-400">TANTANGAN EKSTRA</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-white/5 text-slate-400 border border-white/10">Segera Hadir</span>
-                </div>
-                <p class="text-[11px] text-slate-500 mt-0.5">Akan dibuka pada pembaruan selanjutnya</p>
+            <!-- 4. COMING SOON SLOT 2 -->
+            <button id="btnModeSoon2" type="button" class="stone-btn-locked w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="text-lg sm:text-xl font-bold tracking-wider text-slate-400">TANTANGAN EKSTRA</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-white/5 text-slate-400 border border-white/10">Segera Hadir</span>
               </div>
-              <span class="text-slate-500 text-base">&#128274;</span>
+              <span class="text-slate-500 text-lg">&#128274;</span>
             </button>
           </div>
 
-          <!-- Base Utility Stone Buttons (like PvZ Options / Help / Quit pots) -->
-          <div class="mt-4 pt-3.5 border-t border-white/10 grid grid-cols-3 gap-2.5">
-            <button id="btnLevelSelectSettings" type="button" class="stone-orb-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold text-emerald-200 flex items-center justify-center gap-1.5">
+          <!-- Clean Base: Single Large Settings Button -->
+          <div class="mt-5 pt-4 border-t border-white/10">
+            <button id="btnLobbySettings" type="button" class="stone-orb-btn w-full py-3.5 px-5 rounded-2xl text-sm sm:text-base font-bold text-emerald-200 flex items-center justify-center gap-2.5">
               <span>&#9881;</span>
               <span>Settings</span>
-            </button>
-            <button id="btnLevelSelectHelp" type="button" class="stone-orb-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold text-sky-200 flex items-center justify-center gap-1.5">
-              <span>?</span>
-              <span>Panduan</span>
-            </button>
-            <button id="btnBackHomeFromSelect" type="button" class="stone-orb-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold text-amber-200 flex items-center justify-center gap-1.5">
-              <span>&larr;</span>
-              <span>Home</span>
             </button>
           </div>
         </div>
@@ -288,36 +243,36 @@
     </div>
   </div>
 
-  <!-- 4. MISSION LEVEL SELECT MODAL (6 Levels) -->
-  <div id="missionModal" class="hidden fixed inset-0 z-40 bg-slate-950/78 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-    <div class="glass-modal max-w-3xl w-full rounded-3xl p-5 sm:p-7 shadow-2xl my-auto">
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+  <!-- 4. ENLARGED SURVIVAL LEVEL SELECT MODAL (6 Levels: Pagi Lv 1-3 & Siang Lv 4-6) -->
+  <div id="survivalModal" class="hidden fixed inset-0 z-40 bg-slate-950/78 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="glass-modal max-w-5xl w-full rounded-3xl p-6 sm:p-8 shadow-2xl my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <p class="text-[11px] font-semibold uppercase tracking-widest text-emerald-300 mb-0.5">Mode Mission</p>
-          <h2 class="text-xl sm:text-2xl font-bold text-white">Pilih Level Hutan (6 Level)</h2>
+          <p class="text-xs font-bold uppercase tracking-widest text-emerald-300 mb-0.5">Mode Survival</p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Pilih Level</h2>
         </div>
-        <div class="flex items-center gap-2">
-          <div class="glass-hud px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold text-amber-300 inline-flex items-center gap-1.5">
+        <div class="flex items-center gap-3">
+          <div class="glass-hud px-4 py-2 rounded-full text-sm sm:text-base font-bold text-amber-300 inline-flex items-center gap-1.5">
             <span>&#9733;</span>
-            <span id="missionStarsReadout">0 / 18</span>
+            <span id="survivalStarsReadout">0 / 18</span>
           </div>
-          <button id="btnCloseMission" type="button" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 text-white hover:bg-white/15 border border-white/15 transition">
-            &larr; Kembali ke Lobby
+          <button id="btnCloseSurvival" type="button" class="px-4 py-2 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/15 border border-white/15 transition">
+            &larr; Lobby
           </button>
         </div>
       </div>
 
-      <div id="levelCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+      <div id="levelCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </div>
   </div>
 
-  <!-- 5. PRE-GAME TUTORIAL & RESULT OVERLAY -->
-  <div id="gameOverlay" class="hidden fixed inset-0 bg-slate-950/74 backdrop-blur-sm flex items-center justify-center p-4 z-30">
-    <div class="glass-modal max-w-lg w-full rounded-3xl p-6 sm:p-7 text-center shadow-2xl">
-      <div id="overlayBadge" class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 mb-3 tracking-wide uppercase">
-        Petunjuk Bermain
+  <!-- 5. PER-LEVEL GUIDE & RESULT OVERLAY -->
+  <div id="gameOverlay" class="hidden fixed inset-0 bg-slate-950/76 backdrop-blur-sm flex items-center justify-center p-4 z-30 overflow-y-auto">
+    <div class="glass-modal max-w-lg w-full rounded-3xl p-6 sm:p-7 text-center shadow-2xl my-auto">
+      <div id="overlayBadge" class="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 mb-3 tracking-wide uppercase">
+        Level 1 • Zona Pagi
       </div>
-      <h2 id="overlayTitle" class="text-xl sm:text-2xl font-bold text-white mb-2">Cara Memainkan Kage Whistle</h2>
+      <h2 id="overlayTitle" class="text-2xl sm:text-3xl font-extrabold text-white mb-2">Fajar Rimba</h2>
 
       <div id="starResultBlock" class="hidden mb-4">
         <div id="starIconsRow" class="flex items-center justify-center gap-2 text-3xl sm:text-4xl mb-2">
@@ -325,35 +280,35 @@
           <span class="star-dim">&#9733;</span>
           <span class="star-dim">&#9733;</span>
         </div>
-        <div id="starCriteriaList" class="flex flex-wrap items-center justify-center gap-2 text-[11px]"></div>
+        <div id="starCriteriaList" class="flex flex-wrap items-center justify-center gap-2 text-xs"></div>
       </div>
 
-      <p id="overlayDesc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">
-        Pandu roh bayangan menuju <strong>Portal Hutan</strong> di ujung kanan. Matahari, pohon peneduh, dan awan bergerak otomatis—tunggu bayangan awan melintas sebelum menyeberang.
+      <p id="overlayDesc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+        Panduan level akan tampil di sini.
       </p>
 
-      <div id="overlayLegend" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left mb-5 text-xs">
-        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
-          <div class="text-emerald-300 font-semibold mb-1">Arah Pandang</div>
-          <div class="text-slate-300/80 leading-snug">Tekan <strong class="text-white">A / D</strong> atau panah kiri-kanan untuk berbalik arah.</div>
+      <!-- Dynamic Per-Level Guide Block (Win Condition + 3-Star Criteria + Time-of-Day Alert) -->
+      <div id="levelGuideDetails" class="hidden text-left space-y-3 mb-5">
+        <div id="guideZoneTag" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-200 border border-emerald-400/35">
+          Fajar Pagi Berkabut
         </div>
-        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
-          <div class="text-sky-300 font-semibold mb-1">Gerak Siulan</div>
-          <div class="text-slate-300/80 leading-snug"><strong class="text-white">Siul Normal</strong> meluncur; <strong class="text-white">Siul Tinggi</strong> melayang lewati batu.</div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-sky-300 mb-1">Syarat Kemenangan</div>
+          <p id="guideWinText" class="text-xs text-slate-200 leading-relaxed"></p>
         </div>
-        <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
-          <div class="text-amber-300 font-semibold mb-1">2 Mode Bermain</div>
-          <div class="text-slate-300/80 leading-snug"><strong class="text-white">6 Level Mission</strong> siang hari &amp; <strong class="text-white">Adventure Malam</strong> bebas jelajah.</div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1.5">Target 3 Bintang</div>
+          <div id="guideStarsList" class="space-y-1 text-xs text-slate-200"></div>
         </div>
       </div>
 
-      <!-- Quick Whistle Test Bar (Tutorial Only) -->
-      <div id="whistleTestBox" class="rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5 mb-5 text-left">
+      <!-- Quick Whistle Test Bar -->
+      <div id="whistleTestBox" class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3 mb-5 text-left">
         <div class="flex items-center justify-between gap-2 mb-1.5">
-          <span class="text-[11px] font-semibold text-sky-300">Coba bersiul sekarang</span>
+          <span class="text-xs font-semibold text-sky-300">Coba bersiul sekarang</span>
           <div class="flex items-center gap-2">
-            <span id="whistleTestStatus" class="text-[11px] text-slate-400">Aktifkan mic untuk tes</span>
-            <button id="btnTestMicInline" type="button" class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition">
+            <span id="whistleTestStatus" class="text-xs text-slate-400">Aktifkan mic untuk tes</span>
+            <button id="btnTestMicInline" type="button" class="px-3 py-0.5 rounded-full text-xs font-medium bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition">
               Tes Mic
             </button>
           </div>
@@ -364,22 +319,22 @@
       </div>
 
       <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-        <button id="btnStartMic" type="button" class="w-full sm:w-auto px-6 py-2.5 rounded-full text-sm font-semibold bg-gradient-to-r from-emerald-400 to-sky-400 text-slate-950 hover:from-emerald-300 hover:to-sky-300 shadow-lg shadow-emerald-500/20 transition">
+        <button id="btnStartMic" type="button" class="w-full sm:w-auto px-6 py-2.5 rounded-full text-sm font-bold bg-gradient-to-r from-emerald-400 to-sky-400 text-slate-950 hover:from-emerald-300 hover:to-sky-300 shadow-lg shadow-emerald-500/20 transition">
           Mulai &amp; Aktifkan Mikrofon
         </button>
         <button id="btnStartStage" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-full text-sm font-medium bg-white/10 text-white border border-white/15 hover:bg-white/15 transition">
-          Pilih Level
+          Kembali ke Lobby
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Unified Settings & Pause Modal -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-950/78 backdrop-blur-md z-40 flex items-center justify-center p-4 overflow-y-auto">
+  <!-- Unified Settings & Pause Modal (No Home Button, No Panduan Button) -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-950/78 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="glass-modal max-w-md w-full rounded-3xl p-6 shadow-2xl my-auto">
       <div class="flex items-center justify-between mb-4">
         <div>
-          <p id="settingsSubtitle" class="text-[11px] font-semibold uppercase tracking-widest text-emerald-300">Pengaturan</p>
+          <p id="settingsSubtitle" class="text-[11px] font-semibold uppercase tracking-widest text-emerald-300">Pengaturan Audio</p>
           <h3 class="text-xl font-bold text-white">Settings</h3>
         </div>
         <button id="btnCloseSettings" type="button" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
@@ -409,9 +364,9 @@
         <div>
           <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
             <label for="sliderBgm" class="font-semibold text-white">BGM <span class="text-[11px] font-normal text-slate-400">(Suara Hutan)</span></label>
-            <span id="valBgm" class="font-mono text-sky-300 font-bold">80%</span>
+            <span id="valBgm" class="font-mono text-sky-300 font-bold">85%</span>
           </div>
-          <input id="sliderBgm" type="range" min="0" max="100" step="1" value="80" class="w-full h-2 bg-white/15 rounded-lg cursor-pointer accent-sky-400" />
+          <input id="sliderBgm" type="range" min="0" max="100" step="1" value="85" class="w-full h-2 bg-white/15 rounded-lg cursor-pointer accent-sky-400" />
         </div>
 
         <div>
@@ -423,65 +378,35 @@
         </div>
       </div>
 
-      <!-- Quick Audio Helpers -->
-      <div class="flex items-center justify-between gap-2 mt-4">
-        <div class="flex items-center gap-2">
-          <button id="btnTestSfx" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/10 text-white hover:bg-white/15 border border-white/15 transition">
-            Tes SFX
-          </button>
-          <button id="btnResetAudio" type="button" class="px-3 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-white transition">
-            Default
-          </button>
-        </div>
-        <button id="btnSettingsHelp" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/10 text-white/90 hover:bg-white/15 border border-white/15 transition">
-          Panduan
+      <div class="flex items-center gap-2 mt-4">
+        <button id="btnTestSfx" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/10 text-white hover:bg-white/15 border border-white/15 transition">
+          Tes SFX
+        </button>
+        <button id="btnResetAudio" type="button" class="px-3 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-white transition">
+          Default
         </button>
       </div>
 
-      <!-- In-Game Navigation Actions (Shown when opened during gameplay) -->
+      <!-- In-Game Actions (No Home Button) -->
       <div id="settingsGameActions" class="hidden mt-5 pt-4 border-t border-white/10 flex flex-col gap-2.5">
         <button id="btnSettingsResume" type="button" class="w-full py-2.5 rounded-full text-sm font-bold bg-gradient-to-r from-emerald-400 to-sky-400 text-slate-950 hover:from-emerald-300 hover:to-sky-300 transition">
           Lanjutkan Bermain
         </button>
         <div class="grid grid-cols-2 gap-2">
           <button id="btnSettingsRestart" type="button" class="py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 text-white border border-white/15 hover:bg-white/15 transition">
-            Ulang Level
+            Ulang
           </button>
-          <button id="btnSettingsLevelSelect" type="button" class="py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 text-white border border-white/15 hover:bg-white/15 transition">
-            Pilih Level
+          <button id="btnSettingsLobby" type="button" class="py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 text-white border border-white/15 hover:bg-white/15 transition">
+            Kembali ke Lobby
           </button>
         </div>
-        <button id="btnSettingsHome" type="button" class="w-full py-2 rounded-full text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/5 transition">
-          Kembali ke Home
-        </button>
       </div>
 
-      <!-- Done button when opened outside gameplay (e.g. Level Select) -->
       <div id="settingsMenuFooter" class="mt-5 pt-4 border-t border-white/10 flex justify-end">
         <button id="btnOkSettings" type="button" class="px-6 py-2 rounded-full bg-emerald-400 text-slate-950 font-semibold text-sm hover:bg-emerald-300 transition">
           Selesai
         </button>
       </div>
-    </div>
-  </div>
-
-  <!-- Help Modal -->
-  <div id="helpModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-40 flex items-center justify-center p-4">
-    <div class="glass-modal max-w-md w-full rounded-3xl p-6 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-bold text-white">Panduan Kage Whistle</h3>
-        <button id="btnCloseHelp" type="button" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
-      </div>
-      <ul class="list-disc pl-4 space-y-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
-        <li><strong>A / D (atau Panah / Tombol Ponsel):</strong> Mengubah arah pandangan karakter ke kiri atau kanan.</li>
-        <li><strong>Siulan Normal (580–1250 Hz):</strong> Karakter meluncur searah pandangan.</li>
-        <li><strong>Siulan Tinggi (&gt; 1250 Hz):</strong> Karakter melayang naik melewati batu berlumut dan mengambil Gema.</li>
-        <li><strong>Mode Mission (6 Level):</strong> Berlindung di bayangan pohon dan awan sambil mengejar 3 bintang.</li>
-        <li><strong>Mode Adventure (Rimba Malam):</strong> Jelajahi hutan malam seluas 3600px tanpa bahaya sinar matahari, kumpulkan 12 Gema Malam, dan nyalakan 3 Monumen Bulan.</li>
-      </ul>
-      <button id="btnOkHelp" type="button" class="mt-5 w-full py-2.5 rounded-full bg-emerald-400 text-slate-950 font-semibold text-sm hover:bg-emerald-300 transition">
-        Mengerti
-      </button>
     </div>
   </div>
 

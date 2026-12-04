@@ -1,12 +1,11 @@
-// js/main.js — Titik Masuk Aplikasi: Penghubung UI, Menu Pilih Level, Mode Adventure, Keyboard & Kontrol Sentuh
+// js/main.js — Entry Point Kage Whistle v4.0: Homescreen, Lobby Bersih, Panduan Per-Level, Survival 6 Level & Endless Adventure
 
-import { LEVELS, ADVENTURE_WORLD } from './levels.js';
+import { LEVELS } from './levels.js';
 import { loadProgress, saveProgress, createDefaultProgress } from './storage.js';
 import { createAudioEngine } from './audio.js';
 import { createGameEngine, formatTime } from './game.js';
 
 function boot() {
-  // --- Referensi DOM ---
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
   const canvasContainer = document.getElementById('canvasContainer');
@@ -17,11 +16,12 @@ function boot() {
   const hudEnergyBar = document.getElementById('hudEnergyBar');
   const hudEnergyText = document.getElementById('hudEnergyText');
   const hudAdventureBadge = document.getElementById('hudAdventureBadge');
+  const hudCenterPill = document.getElementById('hudCenterPill');
+  const hudOrbsWrap = document.getElementById('hudOrbsWrap');
+  const hudOrbsDivider = document.getElementById('hudOrbsDivider');
   const hudScore = document.getElementById('hudScore');
   const hudOrbsProgress = document.getElementById('hudOrbsProgress');
   const hudTimer = document.getElementById('hudTimer');
-  const hudShrineWrap = document.getElementById('hudShrineWrap');
-  const hudShrinesProgress = document.getElementById('hudShrinesProgress');
   const shadowDot = document.getElementById('shadowDot');
   const shadowStatusText = document.getElementById('shadowStatusText');
   const whistleLivePill = document.getElementById('whistleLivePill');
@@ -34,31 +34,28 @@ function boot() {
   const loadingStatusText = document.getElementById('loadingStatusText');
 
   const lobbyScreen = document.getElementById('lobbyScreen');
-  const missionModal = document.getElementById('missionModal');
-  const btnModeMission = document.getElementById('btnModeMission');
-  const btnCloseMission = document.getElementById('btnCloseMission');
+  const survivalModal = document.getElementById('survivalModal');
+  const btnModeSurvival = document.getElementById('btnModeSurvival');
+  const btnCloseSurvival = document.getElementById('btnCloseSurvival');
+  const btnPlayAdventure = document.getElementById('btnPlayAdventure');
   const btnModeSoon1 = document.getElementById('btnModeSoon1');
   const btnModeSoon2 = document.getElementById('btnModeSoon2');
   const levelCardsGrid = document.getElementById('levelCardsGrid');
   const totalStarsReadout = document.getElementById('totalStarsReadout');
-  const missionStarsReadout = document.getElementById('missionStarsReadout');
-  const lobbyAdventureOrbs = document.getElementById('lobbyAdventureOrbs');
-  const btnPlayAdventure = document.getElementById('btnPlayAdventure');
-  const adventureStatsReadout = document.getElementById('adventureStatsReadout');
-  const btnLevelSelectHelp = document.getElementById('btnLevelSelectHelp');
-  const btnBackHomeFromSelect = document.getElementById('btnBackHomeFromSelect');
+  const survivalStarsReadout = document.getElementById('survivalStarsReadout');
   const btnAskReset = document.getElementById('btnAskReset');
   const resetConfirmBox = document.getElementById('resetConfirmBox');
   const btnConfirmReset = document.getElementById('btnConfirmReset');
   const btnCancelReset = document.getElementById('btnCancelReset');
 
-
-
   const gameOverlay = document.getElementById('gameOverlay');
   const overlayBadge = document.getElementById('overlayBadge');
   const overlayTitle = document.getElementById('overlayTitle');
   const overlayDesc = document.getElementById('overlayDesc');
-  const overlayLegend = document.getElementById('overlayLegend');
+  const levelGuideDetails = document.getElementById('levelGuideDetails');
+  const guideZoneTag = document.getElementById('guideZoneTag');
+  const guideWinText = document.getElementById('guideWinText');
+  const guideStarsList = document.getElementById('guideStarsList');
   const starResultBlock = document.getElementById('starResultBlock');
   const starIconsRow = document.getElementById('starIconsRow');
   const starCriteriaList = document.getElementById('starCriteriaList');
@@ -74,7 +71,7 @@ function boot() {
   const micLabel = document.getElementById('micLabel');
   const btnSettings = document.getElementById('btnSettings');
   const btnSettingsMobile = document.getElementById('btnSettingsMobile');
-  const btnLevelSelectSettings = document.getElementById('btnLevelSelectSettings');
+  const btnLobbySettings = document.getElementById('btnLobbySettings');
   const settingsModal = document.getElementById('settingsModal');
   const settingsSubtitle = document.getElementById('settingsSubtitle');
   const settingsGameActions = document.getElementById('settingsGameActions');
@@ -83,39 +80,58 @@ function boot() {
   const btnOkSettings = document.getElementById('btnOkSettings');
   const btnTestSfx = document.getElementById('btnTestSfx');
   const btnResetAudio = document.getElementById('btnResetAudio');
-  const btnSettingsHelp = document.getElementById('btnSettingsHelp');
   const btnSettingsResume = document.getElementById('btnSettingsResume');
   const btnSettingsRestart = document.getElementById('btnSettingsRestart');
-  const btnSettingsLevelSelect = document.getElementById('btnSettingsLevelSelect');
-  const btnSettingsHome = document.getElementById('btnSettingsHome');
+  const btnSettingsLobby = document.getElementById('btnSettingsLobby');
   const sliderMaster = document.getElementById('sliderMaster');
   const sliderBgm = document.getElementById('sliderBgm');
   const sliderSfx = document.getElementById('sliderSfx');
   const valMaster = document.getElementById('valMaster');
   const valBgm = document.getElementById('valBgm');
   const valSfx = document.getElementById('valSfx');
-  const helpModal = document.getElementById('helpModal');
-  const btnCloseHelp = document.getElementById('btnCloseHelp');
-  const btnOkHelp = document.getElementById('btnOkHelp');
 
   const toastBanner = document.getElementById('toastBanner');
   const toastText = document.getElementById('toastText');
-  const btnCloseToast = document.getElementById('btnCloseToast');
 
   const ctrlFaceLeft = document.getElementById('ctrlFaceLeft');
   const ctrlFaceRight = document.getElementById('ctrlFaceRight');
   const mobileTouchControls = document.getElementById('mobileTouchControls');
   const desktopFacingHint = document.getElementById('desktopFacingHint');
 
-  let progress = loadProgress();
+  const progress = loadProgress();
 
-  function showToast(msg) {
+let toastTimer = null;
+  let toastHideTimer = null;
+
+  function showToast(msg, duration = 2000) {
+    if (toastTimer) clearTimeout(toastTimer);
+    if (toastHideTimer) clearTimeout(toastHideTimer);
+
     toastText.textContent = msg;
     toastBanner.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      toastBanner.classList.remove('opacity-0');
+      toastBanner.classList.add('opacity-100');
+    });
+
+    if (duration > 0) {
+      toastTimer = setTimeout(hideToast, duration);
+    }
   }
 
   function hideToast() {
-    toastBanner.classList.add('hidden');
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toastBanner.classList.remove('opacity-100');
+    toastBanner.classList.add('opacity-0');
+
+    if (toastHideTimer) clearTimeout(toastHideTimer);
+    toastHideTimer = setTimeout(() => {
+      toastBanner.classList.add('hidden');
+      toastHideTimer = null;
+    }, 500);
   }
 
   function detectDeviceUI() {
@@ -127,7 +143,7 @@ function boot() {
     return isTouch;
   }
 
-  // --- Inisialisasi Modul Audio ---
+  // --- Modul Audio ---
   const audioEngine = createAudioEngine({
     onToast: showToast,
     onMicStatusChange(active) {
@@ -151,28 +167,37 @@ function boot() {
         whistleLivePill.classList.add('hidden');
       }
 
-      if (game && game.state.mode === 'tutorial') {
+      if (game && game.state.mode === 'level_guide') {
         if (zone === 'glide') {
           whistleTestBar.style.width = '58%';
           whistleTestBar.className = 'h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-100';
           whistleTestStatus.textContent = 'Siulan Normal (Meluncur)';
-          whistleTestStatus.className = 'text-[11px] font-semibold text-emerald-300';
+          whistleTestStatus.className = 'text-xs font-semibold text-emerald-300';
         } else if (zone === 'lift') {
           whistleTestBar.style.width = '100%';
           whistleTestBar.className = 'h-full bg-gradient-to-r from-indigo-400 to-sky-300 rounded-full transition-all duration-100';
           whistleTestStatus.textContent = 'Siulan Tinggi (Melayang)';
-          whistleTestStatus.className = 'text-[11px] font-semibold text-indigo-300';
+          whistleTestStatus.className = 'text-xs font-semibold text-indigo-300';
         } else if (audioEngine.state.micActive) {
           whistleTestBar.style.width = '8%';
           whistleTestBar.className = 'h-full bg-white/20 rounded-full transition-all duration-150';
           whistleTestStatus.textContent = 'Mic aktif — coba bersiul...';
-          whistleTestStatus.className = 'text-[11px] text-slate-300';
+          whistleTestStatus.className = 'text-xs text-slate-300';
         }
       }
     }
   });
 
-  // --- Inisialisasi Modul Logika Game ---
+  // Unlock Homescreen / Lobby ambient audio on earliest user interaction
+  const unlockAmbienceOnce = () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
+    syncAudioSettingsUI();
+  };
+  window.addEventListener('pointerdown', unlockAmbienceOnce, { once: true });
+  window.addEventListener('keydown', unlockAmbienceOnce, { once: true });
+
+  // --- Modul Logika Game ---
   const game = createGameEngine({
     canvas,
     ctx,
@@ -188,8 +213,9 @@ function boot() {
         hudLevel.textContent = isAdv ? 'MALAM' : `${info.levelIdx + 1}/${info.totalLevels}`;
         hudEnergyWrap.classList.toggle('hidden', isAdv);
         hudAdventureBadge.classList.toggle('hidden', !isAdv);
-        hudShrineWrap.classList.toggle('hidden', !isAdv);
-        hudShrinesProgress.textContent = `0/${info.totalShrines}`;
+        hudOrbsWrap.classList.toggle('hidden', isAdv);
+        hudOrbsDivider.classList.toggle('hidden', isAdv);
+        hudCenterPill.classList.toggle('hidden', isAdv);
         levelNameFooter.textContent = info.name;
         hudScore.textContent = '0';
         hudOrbsProgress.textContent = `0/${info.totalOrbs}`;
@@ -211,16 +237,16 @@ function boot() {
       },
       onShadowStatus(source) {
         if (source === 'malam') {
-          shadowDot.className = 'w-2 h-2 rounded-full bg-sky-300';
-          shadowStatusText.textContent = 'Malam Hari • Bebas Jelajah';
+          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-300';
+          shadowStatusText.textContent = 'Rimba Malam • Tanpa Batas';
         } else if (source === 'none') {
-          shadowDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
           shadowStatusText.textContent = 'Terkena Sinar Matahari';
         } else if (source === 'awan') {
-          shadowDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
           shadowStatusText.textContent = 'Teduh: Bayangan Awan';
         } else {
-          shadowDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
           shadowStatusText.textContent = 'Teduh: Bayangan Pohon';
         }
       },
@@ -231,11 +257,7 @@ function boot() {
         hudScore.textContent = String(score);
         hudOrbsProgress.textContent = `${collected}/${total}`;
       },
-      onShrineLit(label, litCount, totalShrines) {
-        hudShrinesProgress.textContent = `${litCount}/${totalShrines}`;
-        showToast(`${label} menyala! (${litCount}/${totalShrines} Monumen Bulan ditemukan)`);
-      },
-      onChallengeComplete(type, meta) {
+      onSurvivalComplete(type, meta) {
         showOverlay(type, meta);
       },
       onGameOver() {
@@ -244,7 +266,6 @@ function boot() {
     }
   });
 
-  // --- UI Helpers ---
   function handleResize() {
     const isTouch = detectDeviceUI();
     game.resize(canvasContainer.getBoundingClientRect(), isTouch);
@@ -257,7 +278,7 @@ function boot() {
     ).join('');
 
     const pill = (ok, label) =>
-      `<span class="px-2.5 py-1 rounded-full border ${ok ? 'border-amber-400/50 bg-amber-500/15 text-amber-200' : 'border-white/10 bg-white/5 text-slate-400'}">${ok ? '&#10003;' : '&times;'} ${label}</span>`;
+      `<span class="px-3 py-1 rounded-full border ${ok ? 'border-amber-400/50 bg-amber-500/15 text-amber-200' : 'border-white/10 bg-white/5 text-slate-400'}">${ok ? '&#10003;' : '&times;'} ${label}</span>`;
 
     starCriteriaList.innerHTML = [
       pill(true, 'Portal Tercapai'),
@@ -270,17 +291,42 @@ function boot() {
     game.state.mode = type;
     gameOverlay.classList.remove('hidden');
     starResultBlock.classList.add('hidden');
-    whistleTestBox.classList.toggle('hidden', type !== 'tutorial');
+    levelGuideDetails.classList.add('hidden');
+    whistleTestBox.classList.toggle('hidden', type !== 'level_guide');
 
-    if (type === 'tutorial') {
-      overlayBadge.textContent = 'Petunjuk Bermain';
-      overlayTitle.textContent = 'Cara Memainkan Kage Whistle';
-      overlayDesc.innerHTML = game.state.pendingPlayType === 'adventure'
-        ? 'Jelajahi <strong>Rimba Malam</strong> yang luas tanpa bahaya sinar matahari. Kumpulkan 12 Gema Malam dan nyalakan 3 Monumen Bulan sesuka hatimu!'
-        : 'Pandu roh bayangan menuju <strong>Portal Hutan</strong> di ujung kanan. Matahari, pohon peneduh, dan awan bergerak otomatis—tunggu bayangan awan melintas sebelum menyeberang.';
-      overlayLegend.classList.remove('hidden');
-      btnStartMic.textContent = 'Mulai & Aktifkan Mikrofon';
-      btnStartStage.textContent = 'Mulai Tanpa Mic';
+    if (type === 'level_guide') {
+      if (game.state.playType === 'adventure') {
+        overlayBadge.textContent = 'Mode Adventure • Malam Hari';
+        overlayTitle.textContent = 'Rimba Malam Tanpa Batas';
+        overlayDesc.textContent = 'Jelajahi hutan malam seluas mungkin tanpa bahaya sinar matahari dan tanpa objektif. Bersiul normal untuk meluncur, bersiul tinggi untuk melayang, dan tekan A/D untuk berbalik arah.';
+        btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Jelajah Malam' : 'Mulai & Aktifkan Mikrofon';
+        btnStartStage.textContent = 'Kembali ke Lobby';
+      } else {
+        const lv = LEVELS[game.state.levelIdx];
+        const isNoon = lv.timeOfDay === 'noon';
+        overlayBadge.textContent = `Level ${game.state.levelIdx + 1} • Zona ${lv.zoneLabel}`;
+        overlayTitle.textContent = lv.shortName;
+        overlayDesc.textContent = lv.guideTip;
+        levelGuideDetails.classList.remove('hidden');
+
+        guideZoneTag.textContent = isNoon
+          ? 'Matahari Siang Terik — Energi Bayangan Berkurang Lebih Cepat'
+          : 'Fajar Pagi Berkabut — Energi Bayangan Berkurang Lebih Lambat';
+        guideZoneTag.className = isNoon
+          ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-200 border border-amber-400/35'
+          : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-200 border border-emerald-400/35';
+
+        guideWinText.textContent = 'Capai Portal Hutan di ujung kanan sebelum energi bayangan habis (A/D arah pandang, siul normal meluncur, siul tinggi melayang).';
+        guideStarsList.innerHTML = [
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span><strong>Bintang 1:</strong> Capai Portal Hutan</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span><strong>Bintang 2:</strong> Kumpulkan semua <strong>${lv.orbs.length} Gema</strong></span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span><strong>Bintang 3:</strong> Selesai dalam waktu <strong>&le; ${lv.parTime} detik</strong></span></div>`
+        ].join('');
+
+        btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Level' : 'Mulai & Aktifkan Mikrofon';
+        btnStartStage.textContent = 'Pilih Level Lain';
+      }
+
       if (audioEngine.state.micActive) {
         btnTestMicInline.classList.add('hidden');
         whistleTestStatus.textContent = 'Mic aktif — coba bersiul...';
@@ -290,28 +336,25 @@ function boot() {
         whistleTestBar.style.width = '0%';
       }
     } else if (type === 'level_clear' && meta) {
-      overlayBadge.textContent = meta.isNewBest ? 'Hutan Terlewati • Rekor Baru!' : 'Hutan Terlewati';
+      overlayBadge.textContent = meta.isNewBest ? 'Level Selesai • Rekor Baru!' : 'Level Selesai';
       overlayTitle.textContent = 'Portal Rimba Tercapai!';
       renderStarResult(meta);
-      overlayDesc.innerHTML = `Skor level: <strong>${meta.finalScore}</strong>. Level berikutnya kini sudah terbuka dan progres tersimpan otomatis.`;
-      overlayLegend.classList.add('hidden');
+      overlayDesc.innerHTML = `Skor level: <strong>${meta.finalScore}</strong>. Level berikutnya kini terbuka.`;
       btnStartMic.textContent = 'Lanjut Level Berikutnya';
-      btnStartStage.textContent = 'Pilih Level';
+      btnStartStage.textContent = 'Kembali ke Lobby';
     } else if (type === 'gameover') {
       overlayBadge.textContent = 'Energi Bayangan Habis';
       overlayTitle.textContent = 'Terpapar Sinar Matahari';
-      overlayDesc.innerHTML = 'Berteduhlah di bawah <strong>bayangan pohon</strong> dan tunggu <strong>bayangan awan</strong> melintas sebelum bersiul menyeberangi celah terang.';
-      overlayLegend.classList.add('hidden');
+      overlayDesc.textContent = 'Berteduhlah di bawah bayangan pohon dan tunggu bayangan awan melintas sebelum menyeberangi celah terang.';
       btnStartMic.textContent = 'Coba Lagi';
-      btnStartStage.textContent = 'Pilih Level';
+      btnStartStage.textContent = 'Kembali ke Lobby';
     } else if (type === 'victory' && meta) {
       overlayBadge.textContent = meta.isNewBest ? 'Semua Level Selesai • Rekor Baru!' : 'Semua Level Selesai';
-      overlayTitle.textContent = 'Penjelajah Rimba Bayangan!';
+      overlayTitle.textContent = 'Penguasa Rimba Bayangan!';
       renderStarResult(meta);
-      overlayDesc.innerHTML = `Selamat! Kamu menuntaskan seluruh 6 level Mission <strong>Kage Whistle</strong> dengan skor <strong>${meta.finalScore}</strong>. Coba juga Mode Adventure (Malam Hari)!`;
-      overlayLegend.classList.add('hidden');
+      overlayDesc.innerHTML = `Selamat! Kamu menuntaskan seluruh 6 level Survival dengan skor <strong>${meta.finalScore}</strong>.`;
       btnStartMic.textContent = 'Ulang Level Ini';
-      btnStartStage.textContent = 'Pilih Level';
+      btnStartStage.textContent = 'Kembali ke Lobby';
     }
   }
 
@@ -319,42 +362,47 @@ function boot() {
     gameOverlay.classList.add('hidden');
   }
 
-  function renderLevelSelect() {
+  function renderLobbyAndLevels() {
     let totalStars = 0;
     progress.levels.forEach(lv => { totalStars += lv.stars; });
     const starsStr = `${totalStars} / ${LEVELS.length * 3}`;
     totalStarsReadout.textContent = starsStr;
-    missionStarsReadout.textContent = starsStr;
-    lobbyAdventureOrbs.textContent = `${progress.adventure.bestOrbs}/${ADVENTURE_WORLD.orbs.length}`;
-    adventureStatsReadout.textContent = `Mode bebas tanpa matahari • Gema ${progress.adventure.bestOrbs}/${ADVENTURE_WORLD.orbs.length} • Monumen ${progress.adventure.shrinesLit}/${ADVENTURE_WORLD.shrines.length}`;
+    survivalStarsReadout.textContent = starsStr;
 
     levelCardsGrid.innerHTML = '';
     LEVELS.forEach((tpl, idx) => {
       const data = progress.levels[idx];
       const unlocked = data.unlocked;
+      const isNoon = tpl.timeOfDay === 'noon';
       const card = document.createElement('button');
       card.type = 'button';
       card.disabled = !unlocked;
       card.className = unlocked
-        ? 'text-left rounded-2xl p-3.5 border border-white/15 bg-white/5 hover:bg-white/10 hover:border-emerald-400/50 transition flex flex-col justify-between gap-2.5 cursor-pointer'
-        : 'text-left rounded-2xl p-3.5 border border-white/10 bg-slate-900/50 opacity-55 cursor-not-allowed flex flex-col justify-between gap-2.5';
+        ? 'text-left rounded-2xl p-5 sm:p-6 border border-white/15 bg-white/5 hover:bg-white/10 hover:border-emerald-400/60 transition flex flex-col justify-between gap-4 cursor-pointer shadow-lg'
+        : 'text-left rounded-2xl p-5 sm:p-6 border border-white/10 bg-slate-900/50 opacity-50 cursor-not-allowed flex flex-col justify-between gap-4';
 
       const starsHtml = [1, 2, 3].map(n =>
         `<span class="${n <= data.stars ? 'star-lit' : 'star-dim'}">&#9733;</span>`
       ).join('');
 
+      const zoneBadge = isNoon
+        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400/20 text-amber-200 border border-amber-400/35">Siang</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/35">Pagi</span>';
+
       card.innerHTML = `
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[10px] font-semibold uppercase tracking-wider ${unlocked ? 'text-emerald-300' : 'text-slate-500'}">Level ${idx + 1}</span>
-            <span class="text-xs tracking-widest">${unlocked ? starsHtml : '&#128274;'}</span>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider ${unlocked ? 'text-white/80' : 'text-slate-500'}">Level ${idx + 1}</span>
+              ${zoneBadge}
+            </div>
+            <span class="text-base tracking-widest">${unlocked ? starsHtml : '&#128274;'}</span>
           </div>
-          <div class="text-sm font-bold text-white mb-0.5">${tpl.shortName}</div>
-          <div class="text-[10px] text-slate-400">&le; ${tpl.parTime} dtk • ${tpl.orbs.length} Gema</div>
+          <div class="text-lg sm:text-xl font-extrabold text-white">${tpl.shortName}</div>
         </div>
-        <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-300">
-          <span>Skor: ${data.bestScore}</span>
-          <span>${formatTime(data.bestTime)}</span>
+        <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs sm:text-sm font-mono text-slate-300">
+          <span>${tpl.orbs.length} Gema • &le; ${tpl.parTime}d</span>
+          <span class="text-amber-200 font-semibold">${formatTime(data.bestTime)}</span>
         </div>
       `;
 
@@ -362,50 +410,47 @@ function boot() {
         card.addEventListener('click', () => {
           audioEngine.ensureSfxCtx();
           audioEngine.sfxEnter();
-          missionModal.classList.add('hidden');
+          survivalModal.classList.add('hidden');
           lobbyScreen.classList.add('hidden');
           inGameHud.classList.remove('hidden');
-          game.state.pendingPlayType = 'challenge';
-          game.state.pendingLevelIdx = idx;
-          game.loadChallengeLevel(idx);
-          if (!progress.hasSeenTutorial) showOverlay('tutorial');
-          else game.state.mode = 'playing';
+          game.loadSurvivalLevel(idx);
+          showOverlay('level_guide');
         });
       }
       levelCardsGrid.appendChild(card);
     });
   }
 
-  function openLevelSelect() {
+  function openLobby() {
     hideOverlay();
     hideToast();
     settingsModal.classList.add('hidden');
-    missionModal.classList.add('hidden');
+    survivalModal.classList.add('hidden');
     homeScreen.classList.add('hidden');
     loadingScreen.classList.add('hidden');
     inGameHud.classList.add('hidden');
     resetConfirmBox.classList.add('hidden');
     resetConfirmBox.classList.remove('flex');
     btnAskReset.classList.remove('hidden');
+    game.loadSurvivalLevel(0);
     game.state.mode = 'level_select';
-    renderLevelSelect();
+    renderLobbyAndLevels();
     lobbyScreen.classList.remove('hidden');
   }
-
-
 
   function triggerEnterFromHome() {
     if (game.state.mode !== 'home') return;
     audioEngine.ensureSfxCtx();
     audioEngine.initAmbience();
+    syncAudioSettingsUI();
     audioEngine.sfxEnter();
     game.state.mode = 'loading';
     homeScreen.classList.add('hidden');
     loadingScreen.classList.remove('hidden');
 
     const steps = [
-      { pct: 32, text: 'Menyiapkan rimba bayangan...' },
-      { pct: 68, text: 'Menyelaraskan sinar matahari, awan & bulan...' },
+      { pct: 35, text: 'Menyiapkan rimba bayangan...' },
+      { pct: 72, text: 'Menyelaraskan fajar, terik siang & malam...' },
       { pct: 100, text: 'Siap dijelajahi' }
     ];
 
@@ -419,137 +464,17 @@ function boot() {
         clearInterval(timer);
         setTimeout(() => {
           loadingScreen.classList.add('hidden');
-          openLevelSelect();
-        }, 260);
+          openLobby();
+        }, 240);
       }
-    }, 320);
+    }, 300);
   }
 
-  // --- Event Listeners ---
-  homeScreen.addEventListener('click', triggerEnterFromHome);
-
-  btnModeMission.addEventListener('click', () => {
-    audioEngine.ensureSfxCtx();
-    audioEngine.sfxEnter();
-    renderLevelSelect();
-    lobbyScreen.classList.add('hidden');
-    missionModal.classList.remove('hidden');
-  });
-
-  btnCloseMission.addEventListener('click', () => {
-    missionModal.classList.add('hidden');
-    lobbyScreen.classList.remove('hidden');
-  });
-
-  btnModeSoon1.addEventListener('click', () => {
-    showToast('Mode Baru sedang disiapkan untuk pembaruan berikutnya!');
-  });
-
-  btnModeSoon2.addEventListener('click', () => {
-    showToast('Tantangan Ekstra akan segera hadir di versi selanjutnya!');
-  });
-
-  btnPlayAdventure.addEventListener('click', () => {
-    audioEngine.ensureSfxCtx();
-    audioEngine.initAmbience();
-    audioEngine.sfxEnter();
-    missionModal.classList.add('hidden');
-    lobbyScreen.classList.add('hidden');
-    inGameHud.classList.remove('hidden');
-    game.state.pendingPlayType = 'adventure';
-    game.loadAdventureWorld();
-    if (!progress.hasSeenTutorial) showOverlay('tutorial');
-    else game.state.mode = 'playing';
-  });
-
-  btnLevelSelectHelp.addEventListener('click', () => helpModal.classList.remove('hidden'));
-  btnBackHomeFromSelect.addEventListener('click', () => {
-    missionModal.classList.add('hidden');
-    lobbyScreen.classList.add('hidden');
-    game.loadChallengeLevel(0);
-    game.state.mode = 'home';
-    homeScreen.classList.remove('hidden');
-  });
-
-  btnAskReset.addEventListener('click', () => {
-    btnAskReset.classList.add('hidden');
-    resetConfirmBox.classList.remove('hidden');
-    resetConfirmBox.classList.add('flex');
-  });
-  btnCancelReset.addEventListener('click', () => {
-    resetConfirmBox.classList.add('hidden');
-    resetConfirmBox.classList.remove('flex');
-    btnAskReset.classList.remove('hidden');
-  });
-  btnConfirmReset.addEventListener('click', () => {
-    const fresh = createDefaultProgress();
-    progress.hasSeenTutorial = fresh.hasSeenTutorial;
-    progress.levels = fresh.levels;
-    progress.adventure = fresh.adventure;
-    saveProgress(progress);
-    resetConfirmBox.classList.add('hidden');
-    resetConfirmBox.classList.remove('flex');
-    btnAskReset.classList.remove('hidden');
-    renderLevelSelect();
-    showToast('Progres permainan berhasil direset.');
-  });
-
-
-
-  btnTestMicInline.addEventListener('click', async () => {
-    audioEngine.ensureSfxCtx();
-    audioEngine.initAmbience();
-    const ok = await audioEngine.startMicrophone();
-    if (ok) {
-      btnTestMicInline.classList.add('hidden');
-      whistleTestStatus.textContent = 'Mic aktif — coba bersiul...';
-    }
-  });
-
-  btnStartMic.addEventListener('click', async () => {
-    audioEngine.ensureSfxCtx();
-    audioEngine.initAmbience();
-    if (game.state.mode === 'tutorial') {
-      progress.hasSeenTutorial = true;
-      saveProgress(progress);
-      await audioEngine.startMicrophone();
-      if (game.state.pendingPlayType === 'adventure') game.loadAdventureWorld();
-      else game.loadChallengeLevel(game.state.pendingLevelIdx);
-      game.state.mode = 'playing';
-      hideOverlay();
-    } else if (game.state.mode === 'level_clear') {
-      game.loadChallengeLevel(game.state.levelIdx + 1);
-      game.state.mode = 'playing';
-      hideOverlay();
-    } else if (game.state.mode === 'gameover' || game.state.mode === 'victory') {
-      game.loadChallengeLevel(game.state.levelIdx);
-      game.state.mode = 'playing';
-      hideOverlay();
-    }
-  });
-
-  btnStartStage.addEventListener('click', () => {
-    audioEngine.ensureSfxCtx();
-    if (game.state.mode === 'tutorial') {
-      progress.hasSeenTutorial = true;
-      saveProgress(progress);
-      if (game.state.pendingPlayType === 'adventure') game.loadAdventureWorld();
-      else game.loadChallengeLevel(game.state.pendingLevelIdx);
-      game.state.mode = 'playing';
-      hideOverlay();
-    } else {
-      openLevelSelect();
-    }
-  });
-
-  btnToggleMic.addEventListener('click', async () => {
-    if (audioEngine.state.micActive) audioEngine.stopMicrophone();
-    else await audioEngine.startMicrophone();
-  });
-
   // --- Audio Settings Logic ---
+  let pausedBySettings = false;
+
   function syncAudioSettingsUI() {
-    const s = progress.settings || { master: 1.0, bgm: 0.8, sfx: 1.0 };
+    const s = progress.settings || { master: 1.0, bgm: 0.85, sfx: 1.0 };
     const mPct = Math.round(s.master * 100);
     const bPct = Math.round(s.bgm * 100);
     const xPct = Math.round(s.sfx * 100);
@@ -562,9 +487,9 @@ function boot() {
     audioEngine.setVolumes(s);
   }
 
-  let pausedBySettings = false;
-
   function openSettingsModal() {
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
     syncAudioSettingsUI();
     const inActivePlay = game.state.mode === 'playing' || game.state.mode === 'paused';
     if (game.state.mode === 'playing') {
@@ -600,13 +525,112 @@ function boot() {
     saveProgress(progress);
   }
 
+  // --- Event Listeners ---
+  homeScreen.addEventListener('click', triggerEnterFromHome);
+
+  btnModeSurvival.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.sfxEnter();
+    renderLobbyAndLevels();
+    lobbyScreen.classList.add('hidden');
+    survivalModal.classList.remove('hidden');
+  });
+
+  btnCloseSurvival.addEventListener('click', () => {
+    survivalModal.classList.add('hidden');
+    lobbyScreen.classList.remove('hidden');
+  });
+
+  btnPlayAdventure.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
+    audioEngine.sfxEnter();
+    survivalModal.classList.add('hidden');
+    lobbyScreen.classList.add('hidden');
+    inGameHud.classList.remove('hidden');
+    game.loadAdventureWorld();
+    showOverlay('level_guide');
+  });
+
+  btnModeSoon1.addEventListener('click', () => showToast('Mode Baru akan hadir di pembaruan berikutnya!'));
+  btnModeSoon2.addEventListener('click', () => showToast('Tantangan Ekstra akan segera dibuka!'));
+
+  btnAskReset.addEventListener('click', () => {
+    btnAskReset.classList.add('hidden');
+    resetConfirmBox.classList.remove('hidden');
+    resetConfirmBox.classList.add('flex');
+  });
+  btnCancelReset.addEventListener('click', () => {
+    resetConfirmBox.classList.add('hidden');
+    resetConfirmBox.classList.remove('flex');
+    btnAskReset.classList.remove('hidden');
+  });
+  btnConfirmReset.addEventListener('click', () => {
+    const fresh = createDefaultProgress();
+    progress.levels = fresh.levels;
+    saveProgress(progress);
+    resetConfirmBox.classList.add('hidden');
+    resetConfirmBox.classList.remove('flex');
+    btnAskReset.classList.remove('hidden');
+    renderLobbyAndLevels();
+    showToast('Progres Survival berhasil direset.');
+  });
+
+  btnTestMicInline.addEventListener('click', async () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
+    const ok = await audioEngine.startMicrophone();
+    if (ok) {
+      btnTestMicInline.classList.add('hidden');
+      whistleTestStatus.textContent = 'Mic aktif — coba bersiul...';
+    }
+  });
+
+  btnStartMic.addEventListener('click', async () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
+    if (game.state.mode === 'level_guide') {
+      if (!audioEngine.state.micActive) {
+        await audioEngine.startMicrophone();
+      }
+      game.state.mode = 'playing';
+      hideOverlay();
+    } else if (game.state.mode === 'level_clear') {
+      game.loadSurvivalLevel(game.state.levelIdx + 1);
+      showOverlay('level_guide');
+    } else if (game.state.mode === 'gameover' || game.state.mode === 'victory') {
+      game.loadSurvivalLevel(game.state.levelIdx);
+      game.state.mode = 'playing';
+      hideOverlay();
+    }
+  });
+
+  btnStartStage.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    if (game.state.mode === 'level_guide' && game.state.playType === 'survival') {
+      hideOverlay();
+      inGameHud.classList.add('hidden');
+      game.loadSurvivalLevel(0);
+      game.state.mode = 'level_select';
+      renderLobbyAndLevels();
+      survivalModal.classList.remove('hidden');
+    } else {
+      openLobby();
+    }
+  });
+
+  btnToggleMic.addEventListener('click', async () => {
+    if (audioEngine.state.micActive) audioEngine.stopMicrophone();
+    else await audioEngine.startMicrophone();
+  });
+
   sliderMaster.addEventListener('input', onVolumeInput);
   sliderBgm.addEventListener('input', onVolumeInput);
   sliderSfx.addEventListener('input', onVolumeInput);
 
   btnSettings.addEventListener('click', openSettingsModal);
   btnSettingsMobile.addEventListener('click', openSettingsModal);
-  btnLevelSelectSettings.addEventListener('click', openSettingsModal);
+  btnLobbySettings.addEventListener('click', openSettingsModal);
   btnCloseSettings.addEventListener('click', closeSettingsModal);
   btnOkSettings.addEventListener('click', closeSettingsModal);
   btnSettingsResume.addEventListener('click', closeSettingsModal);
@@ -615,35 +639,23 @@ function boot() {
     settingsModal.classList.add('hidden');
     audioEngine.ensureSfxCtx();
     if (game.state.playType === 'adventure') game.loadAdventureWorld();
-    else game.loadChallengeLevel(game.state.levelIdx);
+    else game.loadSurvivalLevel(game.state.levelIdx);
     game.state.mode = 'playing';
   });
-  btnSettingsLevelSelect.addEventListener('click', () => {
+  btnSettingsLobby.addEventListener('click', () => {
     pausedBySettings = false;
-    openLevelSelect();
+    openLobby();
   });
-  btnSettingsHome.addEventListener('click', () => {
-    pausedBySettings = false;
-    settingsModal.classList.add('hidden');
-    inGameHud.classList.add('hidden');
-    game.loadChallengeLevel(0);
-    game.state.mode = 'home';
-    homeScreen.classList.remove('hidden');
-  });
-  btnSettingsHelp.addEventListener('click', () => helpModal.classList.remove('hidden'));
   btnTestSfx.addEventListener('click', () => {
     audioEngine.ensureSfxCtx();
     audioEngine.sfxOrb();
   });
   btnResetAudio.addEventListener('click', () => {
-    progress.settings = { master: 1.0, bgm: 0.8, sfx: 1.0 };
+    progress.settings = { master: 1.0, bgm: 0.85, sfx: 1.0 };
     saveProgress(progress);
     syncAudioSettingsUI();
     audioEngine.sfxEnter();
   });
-  btnCloseHelp.addEventListener('click', () => helpModal.classList.add('hidden'));
-  btnOkHelp.addEventListener('click', () => helpModal.classList.add('hidden'));
-  btnCloseToast.addEventListener('click', hideToast);
 
   window.addEventListener('keydown', (e) => {
     if (game.state.mode === 'home' && (e.code === 'Space' || e.code === 'Enter')) {
@@ -656,12 +668,7 @@ function boot() {
         closeSettingsModal();
         return;
       }
-      if (!helpModal.classList.contains('hidden')) {
-        helpModal.classList.add('hidden');
-        return;
-      }
       if (game.state.mode === 'playing') openSettingsModal();
-      else if (game.state.mode === 'paused') closeSettingsModal();
       return;
     }
     if (['ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -684,7 +691,7 @@ function boot() {
 
   // Boot
   syncAudioSettingsUI();
-  game.loadChallengeLevel(0);
+  game.loadSurvivalLevel(0);
   game.state.mode = 'home';
   handleResize();
   game.startLoop();

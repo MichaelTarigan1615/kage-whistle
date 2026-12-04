@@ -1,54 +1,69 @@
-// js/renderer.js — Rendering HTML5 Canvas 2D (Hutan Siang/Senja, Rimba Malam, Bayangan Dinamis, & Efek Diegetik)
+// js/renderer.js — Rendering 2D Hutan Pagi (Berkabut), Hutan Siang Terik, dan Rimba Malam Endless
 
 import { WORLD_H, GROUND_Y } from './levels.js';
 
 export function renderWorld(ctx, canvas, state, cam, activeWhistleZone) {
   const w = canvas.width;
   const h = canvas.height;
-  const worldW = state.worldW;
   const cfg = state.worldConfig;
   const isNight = Boolean(cfg.isNight);
+  const isMorning = cfg.timeOfDay === 'morning';
+  const isNoon = cfg.timeOfDay === 'noon';
+  const isEndless = Boolean(cfg.isEndless);
+
+  const viewLeft = cam.x - 160;
+  const viewRight = cam.x + cam.viewW + 160;
+  const drawW = viewRight - viewLeft;
 
   ctx.save();
   ctx.clearRect(0, 0, w, h);
 
-  // Screen shake halus saat energi kritis di Mode Tantangan
+  // Screen shake halus saat energi kritis di Mode Survival
   if (state.mode === 'playing' && !isNight && state.energy < 30) {
     const danger = (30 - state.energy) / 30;
     const mag = (1.5 + danger * 5.0) * (state.shadowSource === 'none' ? 1.0 : 0.45);
     ctx.translate(Math.sin(state.time * 52) * mag, Math.cos(state.time * 61) * mag);
   }
 
-  // Transformasi kamera seragam 1:1
   ctx.translate(0, cam.offsetY);
   ctx.scale(cam.scale, cam.scale);
   ctx.translate(-cam.x, 0);
 
-  // 1. Langit
+  // 1. Langit (mengikuti rentang kamera agar mulus di Endless Adventure)
   const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
   skyGrad.addColorStop(0, cfg.skyTop);
   skyGrad.addColorStop(0.55, cfg.skyMid);
   skyGrad.addColorStop(1, cfg.skyBot);
   ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, worldW, WORLD_H);
+  ctx.fillRect(viewLeft, 0, drawW, WORLD_H);
 
-  // 2. Matahari (Mode Tantangan) atau Bulan & Bintang (Mode Adventure Malam)
+  // 2. Langit Malam (Bintang + Bulan Sabit) vs Matahari Pagi / Siang Terik
   if (isNight) {
-    // Bintang berkedip di langit malam
-    for (const st of state.stars) {
-      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(state.time * 2.1 + st.phase));
-      ctx.fillStyle = `rgba(226, 232, 240, ${tw})`;
-      ctx.beginPath();
-      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
-      ctx.fill();
+    // Bintang procedural yang terus ada di sepanjang dunia endless
+    const startCell = Math.floor(viewLeft / 120) - 1;
+    const endCell = Math.ceil(viewRight / 120) + 1;
+    for (let c = startCell; c <= endCell; c++) {
+      for (let k = 0; k < 3; k++) {
+        const s = Math.sin((c * 31 + k * 17) * 12.9898) * 43758.5453;
+        const frac = s - Math.floor(s);
+        const s2 = Math.sin((c * 19 + k * 43) * 78.233) * 43758.5453;
+        const frac2 = s2 - Math.floor(s2);
+        const sx = c * 120 + frac * 115;
+        const sy = 20 + frac2 * 260;
+        const sr = 1.0 + (k % 3) * 0.6;
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(state.time * 2.1 + c + k));
+        ctx.fillStyle = `rgba(226, 232, 240, ${tw})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Bulan sabit mengikuti paralaks lambat agar selalu menemani penjelajahan
     const moonX = cam.x + cam.viewW * 0.78;
     const moonY = 92;
     const moonGlow = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 240);
-    moonGlow.addColorStop(0, 'rgba(226, 232, 240, 0.32)');
-    moonGlow.addColorStop(0.45, 'rgba(125, 211, 252, 0.12)');
+    moonGlow.addColorStop(0, 'rgba(226, 232, 240, 0.34)');
+    moonGlow.addColorStop(0.45, 'rgba(125, 211, 252, 0.13)');
     moonGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
     ctx.fillStyle = moonGlow;
     ctx.beginPath();
@@ -65,124 +80,184 @@ export function renderWorld(ctx, canvas, state, cam, activeWhistleZone) {
     ctx.fill();
   } else {
     const sunX = cam.x + cam.viewW * 0.5 - Math.sin(state.sunAngle) * Math.min(540, cam.viewW * 0.42);
-    const sunY = 74;
-    const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 480);
-    sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.88)');
-    sunGlow.addColorStop(0.22, 'rgba(251, 191, 36, 0.28)');
-    sunGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    const sunY = isMorning ? 102 : 66;
+    const sunRadius = isMorning ? 24 : 30;
+    const glowRadius = isMorning ? 420 : 540;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, glowRadius);
+    if (isNoon) {
+      sunGlow.addColorStop(0, 'rgba(254, 249, 195, 0.96)');
+      sunGlow.addColorStop(0.26, 'rgba(250, 204, 21, 0.40)');
+      sunGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    } else {
+      sunGlow.addColorStop(0, 'rgba(254, 249, 195, 0.78)');
+      sunGlow.addColorStop(0.24, 'rgba(253, 224, 71, 0.22)');
+      sunGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    }
     ctx.fillStyle = sunGlow;
-    ctx.fillRect(0, 0, worldW, GROUND_Y);
+    ctx.fillRect(viewLeft, 0, drawW, GROUND_Y);
 
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 26, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
     ctx.fillStyle = cfg.sunColor;
     ctx.fill();
 
+    // Warm sunlit wash (stronger at scorching noon, softer at dawn)
     const sunWash = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    sunWash.addColorStop(0, 'rgba(253, 224, 71, 0.07)');
-    sunWash.addColorStop(1, 'rgba(251, 191, 36, 0.15)');
+    sunWash.addColorStop(0, isNoon ? 'rgba(253, 224, 71, 0.14)' : 'rgba(254, 249, 195, 0.05)');
+    sunWash.addColorStop(1, isNoon ? 'rgba(251, 191, 36, 0.24)' : 'rgba(209, 250, 229, 0.10)');
     ctx.fillStyle = sunWash;
-    ctx.fillRect(0, 0, worldW, GROUND_Y);
+    ctx.fillRect(viewLeft, 0, drawW, GROUND_Y);
   }
 
-  // 3. Siluet Pegunungan & Pepohonan Jauh
-  ctx.fillStyle = isNight ? 'rgba(6, 15, 28, 0.48)' : 'rgba(8, 22, 32, 0.34)';
+  // 3. Siluet Pegunungan & Pepohonan Jauh (mendukung Endless x negatif/positif)
+  const ridgeStep = 120;
+  const rStart = Math.floor(viewLeft / ridgeStep) * ridgeStep - ridgeStep;
+  const rEnd = Math.ceil(viewRight / ridgeStep) * ridgeStep + ridgeStep;
+
+  ctx.fillStyle = isNight ? 'rgba(6, 15, 28, 0.48)' : 'rgba(8, 22, 32, 0.30)';
   ctx.beginPath();
-  ctx.moveTo(0, GROUND_Y);
-  for (let bx = 0; bx <= worldW; bx += 120) {
+  ctx.moveTo(rStart, GROUND_Y);
+  for (let bx = rStart; bx <= rEnd; bx += ridgeStep) {
     const ridgeY = GROUND_Y - 175 - Math.sin(bx * 0.008 + 1) * 48;
     ctx.lineTo(bx, ridgeY);
   }
-  ctx.lineTo(worldW, GROUND_Y);
+  ctx.lineTo(rEnd, GROUND_Y);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = isNight ? 'rgba(4, 12, 22, 0.65)' : 'rgba(7, 19, 28, 0.52)';
+  const pineStep = 58;
+  const pStart = Math.floor(viewLeft / pineStep) * pineStep - pineStep;
+  const pEnd = Math.ceil(viewRight / pineStep) * pineStep + pineStep;
+  ctx.fillStyle = isNight ? 'rgba(4, 12, 22, 0.65)' : 'rgba(7, 22, 30, 0.48)';
   ctx.beginPath();
-  ctx.moveTo(0, GROUND_Y);
-  for (let bx = 0; bx <= worldW; bx += 58) {
+  ctx.moveTo(pStart, GROUND_Y);
+  for (let bx = pStart; bx <= pEnd; bx += pineStep) {
     const peakH = 110 + Math.sin(bx * 0.042) * 34 + Math.cos(bx * 0.019) * 20;
     ctx.lineTo(bx + 29, GROUND_Y - peakH);
     ctx.lineTo(bx + 58, GROUND_Y - 40);
   }
-  ctx.lineTo(worldW, GROUND_Y);
+  ctx.lineTo(pEnd, GROUND_Y);
   ctx.closePath();
   ctx.fill();
 
-  const mistGrad = ctx.createLinearGradient(0, GROUND_Y - 140, 0, GROUND_Y);
+  const mistGrad = ctx.createLinearGradient(0, GROUND_Y - 150, 0, GROUND_Y);
   mistGrad.addColorStop(0, 'rgba(255,255,255,0)');
   mistGrad.addColorStop(1, cfg.mistColor);
   ctx.fillStyle = mistGrad;
-  ctx.fillRect(0, GROUND_Y - 140, worldW, 140);
+  ctx.fillRect(viewLeft, GROUND_Y - 150, drawW, 150);
 
-  // 4. Koridor Bayangan Dinamis (hanya di Mode Tantangan siang/senja)
+  // 4. Koridor Bayangan Dinamis (Mode Survival Pagi & Siang)
   if (!isNight) {
-    for (const c of state.clouds) drawCastShadowCorridor(ctx, state.sunAngle, c.x, c.y + 10, c.rx * 0.92, 0.72);
-    for (const t of state.trees) drawCastShadowCorridor(ctx, state.sunAngle, t.x, t.canopyY, t.rx * 0.92, 0.80);
+    for (const c of state.clouds) drawCastShadowCorridor(ctx, state.sunAngle, c.x, c.y + 10, c.rx * 0.92, isNoon ? 0.78 : 0.68);
+    for (const t of state.trees) drawCastShadowCorridor(ctx, state.sunAngle, t.x, t.canopyY, t.rx * 0.92, isNoon ? 0.84 : 0.74);
   }
 
-  // 5. Kunang-kunang
-  for (const f of state.fireflies) {
-    const fx = (f.x + state.time * f.speed) % worldW;
-    const fy = f.y + Math.sin(state.time * 2 + f.phase) * 16;
-    const alpha = (isNight ? 0.35 : 0.2) + 0.5 * (0.5 + 0.5 * Math.sin(state.time * 2.8 + f.phase));
-    ctx.fillStyle = isNight ? `rgba(125, 211, 252, ${alpha})` : `rgba(167, 243, 208, ${alpha})`;
-    ctx.beginPath();
-    ctx.arc(fx, fy, isNight ? 2.6 : 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 6. Pohon & Awan
-  for (const t of state.trees) drawTree(ctx, state.time, t, isNight);
-  for (const c of state.clouds) drawCloud(ctx, c, isNight);
-
-  // 7. Monumen Cahaya Bulan (khusus Mode Adventure)
-  if (isNight && state.shrines.length > 0) {
-    for (const sh of state.shrines) {
-      drawMoonShrine(ctx, state.time, sh);
+  // 5. Kabut Pagi Berterbangan (khusus Zona Pagi Lv 1-3 + Homescreen/Lobby)
+  if (isMorning && state.fogBands.length > 0) {
+    for (const fg of state.fogBands) {
+      const fogGrad = ctx.createRadialGradient(fg.x, fg.y, 10, fg.x, fg.y, fg.rx);
+      fogGrad.addColorStop(0, `rgba(224, 247, 250, ${fg.alpha})`);
+      fogGrad.addColorStop(1, 'rgba(224, 247, 250, 0)');
+      ctx.fillStyle = fogGrad;
+      ctx.beginPath();
+      ctx.ellipse(fg.x, fg.y, fg.rx, fg.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
-  // 8. Tanah Hutan & Rumput Bergoyang
+  // 6. Kunang-kunang (Endless-aware)
+  if (isEndless) {
+    const fStart = Math.floor(viewLeft / 180) - 1;
+    const fEnd = Math.ceil(viewRight / 180) + 1;
+    for (let fc = fStart; fc <= fEnd; fc++) {
+      for (let k = 0; k < 2; k++) {
+        const seed = fc * 13 + k * 7;
+        const fx = fc * 180 + ((seed * 41 + state.time * (12 + k * 6)) % 180 + 180) % 180;
+        const fy = 260 + (((Math.abs(seed * 73) % 340)) + Math.sin(state.time * 2 + seed) * 18);
+        const alpha = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(state.time * 2.8 + seed));
+        ctx.fillStyle = `rgba(125, 211, 252, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    for (const f of state.fireflies) {
+      const fx = (f.x + state.time * f.speed) % state.worldW;
+      const fy = f.y + Math.sin(state.time * 2 + f.phase) * 16;
+      const alpha = 0.2 + 0.45 * (0.5 + 0.5 * Math.sin(state.time * 2.8 + f.phase));
+      ctx.fillStyle = `rgba(167, 243, 208, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 7. Pohon & Awan
+  for (const t of state.trees) {
+    if (t.x + t.rx + 40 < viewLeft || t.x - t.rx - 40 > viewRight) continue;
+    drawTree(ctx, state.time, t, isNight);
+  }
+  for (const c of state.clouds) drawCloud(ctx, c, isNight);
+
+  // 8. Tanah Hutan & Rumput Bergoyang (Endless-aware)
   const floorGrad = ctx.createLinearGradient(0, GROUND_Y, 0, WORLD_H);
   floorGrad.addColorStop(0, isNight ? '#0a1d24' : '#0f2620');
   floorGrad.addColorStop(1, '#050d0c');
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, GROUND_Y, worldW, WORLD_H - GROUND_Y + 420);
+  ctx.fillRect(viewLeft, GROUND_Y, drawW, WORLD_H - GROUND_Y + 420);
 
   ctx.strokeStyle = isNight ? 'rgba(56, 189, 248, 0.24)' : 'rgba(52, 211, 153, 0.26)';
   ctx.lineWidth = 1.6;
-  for (const g of state.grass) {
-    const bend = Math.sin(state.time * 2.2 + g.phase) * 4;
-    ctx.beginPath();
-    ctx.moveTo(g.x, GROUND_Y + 1);
-    ctx.quadraticCurveTo(g.x + bend * 0.5, GROUND_Y - g.h * 0.6, g.x + bend, GROUND_Y - g.h);
-    ctx.stroke();
+  if (isEndless) {
+    const gStart = Math.floor(viewLeft / 16) * 16;
+    const gEnd = Math.ceil(viewRight / 16) * 16;
+    for (let gx = gStart; gx <= gEnd; gx += 16) {
+      const gh = 10 + (Math.abs(gx) % 5) * 4;
+      const bend = Math.sin(state.time * 2.2 + gx * 0.05) * 4;
+      ctx.beginPath();
+      ctx.moveTo(gx, GROUND_Y + 1);
+      ctx.quadraticCurveTo(gx + bend * 0.5, GROUND_Y - gh * 0.6, gx + bend, GROUND_Y - gh);
+      ctx.stroke();
+    }
+  } else {
+    for (const g of state.grass) {
+      const bend = Math.sin(state.time * 2.2 + g.phase) * 4;
+      ctx.beginPath();
+      ctx.moveTo(g.x, GROUND_Y + 1);
+      ctx.quadraticCurveTo(g.x + bend * 0.5, GROUND_Y - g.h * 0.6, g.x + bend, GROUND_Y - g.h);
+      ctx.stroke();
+    }
   }
 
   // 9. Batu Berlumut
-  for (const r of state.rocks) drawMossyRock(ctx, r, isNight);
-
-  // 10. Gema Orbs
-  for (const orb of state.orbs) {
-    if (orb.collected) continue;
-    const bob = Math.sin(state.time * 3.8 + orb.x) * 5;
-    const og = ctx.createRadialGradient(orb.x, orb.y + bob, 2, orb.x, orb.y + bob, 24);
-    og.addColorStop(0, 'rgba(186, 230, 253, 0.95)');
-    og.addColorStop(0.5, 'rgba(56, 189, 248, 0.35)');
-    og.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = og;
-    ctx.beginPath();
-    ctx.arc(orb.x, orb.y + bob, 24, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(orb.x, orb.y + bob, 6, 0, Math.PI * 2);
-    ctx.fillStyle = '#f0f9ff';
-    ctx.fill();
+  for (const r of state.rocks) {
+    if (r.x + r.w < viewLeft || r.x > viewRight) continue;
+    drawMossyRock(ctx, r, isNight);
   }
 
-  // 11. Portal Hutan (Mode Tantangan)
+  // 10. Gema Orbs (hanya di Mode Survival)
+  if (!isNight) {
+    for (const orb of state.orbs) {
+      if (orb.collected) continue;
+      const bob = Math.sin(state.time * 3.8 + orb.x) * 5;
+      const og = ctx.createRadialGradient(orb.x, orb.y + bob, 2, orb.x, orb.y + bob, 24);
+      og.addColorStop(0, 'rgba(186, 230, 253, 0.95)');
+      og.addColorStop(0.5, 'rgba(56, 189, 248, 0.35)');
+      og.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y + bob, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y + bob, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#f0f9ff';
+      ctx.fill();
+    }
+  }
+
+  // 11. Portal Hutan (Mode Survival saja)
   if (!isNight && state.portal) {
     const pr = state.portal;
     const pulse = Math.sin(state.time * 3.2) * 5;
@@ -286,7 +361,7 @@ export function renderWorld(ctx, canvas, state, cam, activeWhistleZone) {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  // 14. Vignette Bahaya Sinar Matahari (Mode Tantangan saja)
+  // 14. Vignette Bahaya Sinar Matahari (Mode Survival saja)
   if (state.mode === 'playing' && !isNight && (state.shadowSource === 'none' || state.energy < 30)) {
     const criticalFactor = state.energy < 30 ? (30 - state.energy) / 30 : 0;
     const pulse = 0.5 + 0.5 * Math.sin(state.time * (criticalFactor > 0 ? 8.5 : 3.5));
@@ -433,44 +508,6 @@ function drawMossyRock(ctx, r, isNight) {
   ctx.quadraticCurveTo(r.x + r.w * 0.24, r.y + 2, r.x + r.w * 0.52, r.y - 2);
   ctx.quadraticCurveTo(r.x + r.w * 0.80, r.y + 3, r.x + r.w * 0.88, r.y + 16);
   ctx.quadraticCurveTo(r.x + r.w * 0.52, r.y + 10, r.x + r.w * 0.14, r.y + 16);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawMoonShrine(ctx, time, sh) {
-  ctx.save();
-  const x = sh.x;
-  const y = sh.y;
-
-  // Batu pilar monumen
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.roundRect(x - 16, y, 32, 64, [10, 10, 2, 2]);
-  ctx.fill();
-  ctx.strokeStyle = sh.lit ? 'rgba(56, 189, 248, 0.75)' : 'rgba(148, 163, 184, 0.28)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Kristal bulan di puncak
-  const pulse = sh.lit ? 26 + Math.sin(time * 4) * 5 : 10;
-  if (sh.lit) {
-    const glow = ctx.createRadialGradient(x, y - 14, 2, x, y - 14, pulse + 18);
-    glow.addColorStop(0, 'rgba(186, 230, 253, 0.95)');
-    glow.addColorStop(0.5, 'rgba(56, 189, 248, 0.45)');
-    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(x, y - 14, pulse + 18, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = sh.lit ? '#7dd3fc' : '#475569';
-  ctx.beginPath();
-  ctx.moveTo(x, y - 26);
-  ctx.lineTo(x + 9, y - 14);
-  ctx.lineTo(x, y - 2);
-  ctx.lineTo(x - 9, y - 14);
   ctx.closePath();
   ctx.fill();
   ctx.restore();

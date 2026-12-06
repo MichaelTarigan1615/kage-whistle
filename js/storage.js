@@ -1,6 +1,6 @@
 // js/storage.js — Penyimpanan progres lokal otomatis (localStorage)
 
-import { LEVELS } from './levels.js';
+import { LEVELS, CAVE_FLOORS } from './levels.js';
 
 const SAVE_KEY = 'kage_whistle_save_v4';
 
@@ -11,6 +11,10 @@ export function createDefaultProgress() {
       stars: 0,
       bestScore: 0,
       bestTime: null
+    })),
+    caveFloors: CAVE_FLOORS.map((_, i) => ({
+      unlocked: i === 0,
+      cleared: false
     })),
     settings: {
       master: 1.0,
@@ -34,8 +38,12 @@ export function loadProgress() {
     });
     mergedLevels[0].unlocked = true;
 
+    // Mode Cave selalu direset setiap sesi/keluar mode
+    const mergedCave = def.caveFloors;
+
     return {
       levels: mergedLevels,
+      caveFloors: mergedCave,
       settings: {
         ...def.settings,
         ...(parsed.settings || {})

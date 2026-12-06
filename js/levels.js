@@ -387,3 +387,346 @@ export function createMorningFog(worldW) {
     alpha: 0.14 + (i % 3) * 0.04
   }));
 }
+
+
+// =========================================================
+// MODE CAVE (v4.1): 6 Floor Gua Gelap Tanpa Skor & Tanpa Matahari
+// Objektif: Capai Gerbang Keluar (Gauntlet Run) dengan 3 nyawa awal (+ nyawa acak > 3)
+// =========================================================
+export const CAVE_FLOORS = [
+  {
+    id: 1,
+    name: 'Floor 1: Mulut Gua',
+    shortName: 'Mulut Gua',
+    isCave: true,
+    timeOfDay: 'cave',
+    worldW: 2200,
+    pitfalls: [
+      { x: 640, w: 190 },
+      { x: 1320, w: 230 }
+    ],
+    movingPlatforms: [
+      { x: 675, y: 585, w: 120, h: 22, axis: 'x', range: 55, speed: 1.25, phase: 0 },
+      { x: 1370, y: 555, w: 125, h: 22, axis: 'x', range: 65, speed: 1.4, phase: 1.4 }
+    ],
+    updrafts: [
+      { x: 1020, y: 310, w: 84, h: 338, force: 520 }
+    ],
+    bats: [
+      { x: 960, y: 420, rangeX: 140, rangeY: 24, speed: 1.5, phase: 0, r: 20 },
+      { x: 1710, y: 465, rangeX: 120, rangeY: 32, speed: 1.7, phase: 2.1, r: 20 }
+    ],
+    stalactites: [
+      { x: 470, y: 56, w: 30, h: 66, triggerDist: 145, dropSpeed: 420, respawnDelay: 3.4 },
+      { x: 1620, y: 56, w: 30, h: 68, triggerDist: 145, dropSpeed: 440, respawnDelay: 3.2 }
+    ],
+    crystals: [
+      { x: 1125, y: GROUND_Y - 46, w: 46, h: 46, ceiling: false }
+    ],
+    rocks: [
+      { x: 320, y: GROUND_Y - 72, w: 68, h: 72 },
+      { x: 1840, y: GROUND_Y - 96, w: 72, h: 96 }
+    ],
+    extraLifeSpots: [
+      { x: 1062, y: 345 },
+      { x: 1740, y: 365 }
+    ],
+    portal: { x: 2080, y: GROUND_Y - 58, r: 44 },
+    guide: {
+      zoneLabel: 'Gua Gelap • Tanpa Cahaya Matahari',
+      winCondition: 'Tembus rintangan gua dan capai Gerbang Keluar di ujung Floor 1.',
+      hazardNote: 'Mulai dengan 3 nyawa (bisa bertambah > 3 dari nyawa acak). Manfaatkan platform batu bergerak & arus udara untuk melewati jurang dan kelelawar.'
+    }
+  },
+  {
+    id: 2,
+    name: 'Floor 2: Lorong Tetesan',
+    shortName: 'Lorong Tetesan',
+    isCave: true,
+    timeOfDay: 'cave',
+    worldW: 2450,
+    pitfalls: [
+      { x: 520, w: 220 },
+      { x: 1120, w: 250 },
+      { x: 1760, w: 240 }
+    ],
+    movingPlatforms: [
+      { x: 565, y: 580, w: 120, h: 22, axis: 'x', range: 60, speed: 1.45, phase: 0.3 },
+      { x: 1185, y: 515, w: 118, h: 22, axis: 'y', range: 70, speed: 1.35, phase: 1.1 },
+      { x: 1815, y: 565, w: 120, h: 22, axis: 'x', range: 65, speed: 1.6, phase: 2.2 }
+    ],
+    updrafts: [
+      { x: 870, y: 280, w: 86, h: 368, force: 540 },
+      { x: 1545, y: 290, w: 86, h: 358, force: 540 }
+    ],
+    bats: [
+      { x: 820, y: 380, rangeX: 155, rangeY: 30, speed: 1.75, phase: 0.4, r: 20 },
+      { x: 1480, y: 450, rangeX: 140, rangeY: 36, speed: 1.9, phase: 1.9, r: 20 },
+      { x: 2070, y: 430, rangeX: 110, rangeY: 28, speed: 1.85, phase: 3.1, r: 20 }
+    ],
+    stalactites: [
+      { x: 420, y: 56, w: 30, h: 68, triggerDist: 150, dropSpeed: 450, respawnDelay: 3.0 },
+      { x: 1015, y: 56, w: 32, h: 72, triggerDist: 150, dropSpeed: 460, respawnDelay: 3.0 },
+      { x: 1680, y: 56, w: 32, h: 70, triggerDist: 155, dropSpeed: 470, respawnDelay: 2.9 }
+    ],
+    crystals: [
+      { x: 780, y: GROUND_Y - 48, w: 48, h: 48, ceiling: false },
+      { x: 1435, y: GROUND_Y - 52, w: 50, h: 52, ceiling: false }
+    ],
+    rocks: [
+      { x: 955, y: GROUND_Y - 86, w: 64, h: 86 },
+      { x: 2050, y: GROUND_Y - 104, w: 68, h: 104 }
+    ],
+    extraLifeSpots: [
+      { x: 912, y: 310 },
+      { x: 1588, y: 325 }
+    ],
+    portal: { x: 2330, y: GROUND_Y - 58, r: 44 },
+    guide: {
+      zoneLabel: 'Floor 2 • Lorong Stalaktit Aktif',
+      winCondition: 'Capai Gerbang Keluar di ujung Floor 2 tanpa kehabisan nyawa.',
+      hazardNote: 'Waspadai stalaktit yang bergetar sebelum jatuh serta platform naik-turun di atas jurang tengah.'
+    }
+  },
+  {
+    id: 3,
+    name: 'Floor 3: Sarang Kelelawar',
+    shortName: 'Sarang Kelelawar',
+    isCave: true,
+    timeOfDay: 'cave',
+    worldW: 2700,
+    pitfalls: [
+      { x: 480, w: 230 },
+      { x: 1090, w: 270 },
+      { x: 1750, w: 270 }
+    ],
+    movingPlatforms: [
+      { x: 530, y: 560, w: 115, h: 22, axis: 'x', range: 65, speed: 1.65, phase: 0 },
+      { x: 1165, y: 525, w: 115, h: 22, axis: 'x', range: 80, speed: 1.7, phase: 1.5 },
+      { x: 1825, y: 500, w: 112, h: 22, axis: 'y', range: 80, speed: 1.55, phase: 0.8 }
+    ],
+    updrafts: [
+      { x: 830, y: 260, w: 84, h: 388, force: 560 },
+      { x: 1500, y: 250, w: 84, h: 398, force: 560 },
+      { x: 2170, y: 265, w: 84, h: 383, force: 560 }
+    ],
+    bats: [
+      { x: 760, y: 460, rangeX: 170, rangeY: 36, speed: 2.0, phase: 0, r: 20 },
+      { x: 1020, y: 330, rangeX: 165, rangeY: 32, speed: 2.1, phase: 1.7, r: 20 },
+      { x: 1540, y: 410, rangeX: 180, rangeY: 44, speed: 2.15, phase: 0.9, r: 21 },
+      { x: 2180, y: 470, rangeX: 160, rangeY: 38, speed: 2.2, phase: 2.6, r: 21 }
+    ],
+    stalactites: [
+      { x: 390, y: 56, w: 30, h: 70, triggerDist: 155, dropSpeed: 480, respawnDelay: 2.8 },
+      { x: 1410, y: 56, w: 32, h: 72, triggerDist: 155, dropSpeed: 490, respawnDelay: 2.8 },
+      { x: 2080, y: 56, w: 32, h: 74, triggerDist: 160, dropSpeed: 500, respawnDelay: 2.7 }
+    ],
+    crystals: [
+      { x: 940, y: GROUND_Y - 52, w: 52, h: 52, ceiling: false },
+      { x: 1615, y: GROUND_Y - 54, w: 54, h: 54, ceiling: false },
+      { x: 2330, y: GROUND_Y - 52, w: 52, h: 52, ceiling: false }
+    ],
+    rocks: [
+      { x: 1425, y: GROUND_Y - 94, w: 62, h: 94 },
+      { x: 2395, y: GROUND_Y - 108, w: 66, h: 108 }
+    ],
+    extraLifeSpots: [
+      { x: 872, y: 295 },
+      { x: 1542, y: 280 },
+      { x: 2212, y: 310 }
+    ],
+    portal: { x: 2575, y: GROUND_Y - 58, r: 44 },
+    guide: {
+      zoneLabel: 'Floor 3 • Kawanan Kelelawar Rapat',
+      winCondition: 'Lewati sarang kelelawar dan capai Gerbang Keluar Floor 3.',
+      hazardNote: 'Kelelawar berpatroli lebih cepat di ketinggian berbeda—gunakan siulan nada tinggi dan arus udara untuk melintas aman.'
+    }
+  },
+  {
+    id: 4,
+    name: 'Floor 4: Jurang Kristal',
+    shortName: 'Jurang Kristal',
+    isCave: true,
+    timeOfDay: 'cave',
+    worldW: 2950,
+    pitfalls: [
+      { x: 450, w: 260 },
+      { x: 1020, w: 310 },
+      { x: 1670, w: 300 },
+      { x: 2260, w: 260 }
+    ],
+    movingPlatforms: [
+      { x: 520, y: 565, w: 112, h: 22, axis: 'x', range: 75, speed: 1.75, phase: 0.2 },
+      { x: 1110, y: 530, w: 112, h: 22, axis: 'x', range: 95, speed: 1.85, phase: 1.4 },
+      { x: 1755, y: 495, w: 110, h: 22, axis: 'y', range: 85, speed: 1.7, phase: 0.6 },
+      { x: 2325, y: 555, w: 112, h: 22, axis: 'x', range: 75, speed: 1.9, phase: 2.3 }
+    ],
+    updrafts: [
+      { x: 805, y: 250, w: 82, h: 398, force: 575 },
+      { x: 1455, y: 245, w: 82, h: 403, force: 575 },
+      { x: 2070, y: 255, w: 82, h: 393, force: 575 }
+    ],
+    bats: [
+      { x: 770, y: 395, rangeX: 165, rangeY: 40, speed: 2.15, phase: 0.2, r: 20 },
+      { x: 1420, y: 350, rangeX: 175, rangeY: 42, speed: 2.25, phase: 1.8, r: 21 },
+      { x: 2050, y: 430, rangeX: 170, rangeY: 38, speed: 2.3, phase: 0.9, r: 21 },
+      { x: 2610, y: 460, rangeX: 120, rangeY: 34, speed: 2.2, phase: 2.7, r: 20 }
+    ],
+    stalactites: [
+      { x: 365, y: 56, w: 32, h: 72, triggerDist: 160, dropSpeed: 500, respawnDelay: 2.6 },
+      { x: 920, y: 56, w: 32, h: 74, triggerDist: 160, dropSpeed: 510, respawnDelay: 2.6 },
+      { x: 1585, y: 56, w: 32, h: 74, triggerDist: 165, dropSpeed: 520, respawnDelay: 2.5 },
+      { x: 2180, y: 56, w: 32, h: 74, triggerDist: 165, dropSpeed: 520, respawnDelay: 2.5 }
+    ],
+    crystals: [
+      { x: 745, y: GROUND_Y - 54, w: 54, h: 54, ceiling: false },
+      { x: 1375, y: GROUND_Y - 56, w: 56, h: 56, ceiling: false },
+      { x: 1545, y: 56, w: 58, h: 54, ceiling: true },
+      { x: 2005, y: GROUND_Y - 54, w: 54, h: 54, ceiling: false }
+    ],
+    rocks: [
+      { x: 895, y: GROUND_Y - 92, w: 62, h: 92 },
+      { x: 2560, y: GROUND_Y - 112, w: 66, h: 112 }
+    ],
+    extraLifeSpots: [
+      { x: 846, y: 280 },
+      { x: 1496, y: 285 },
+      { x: 2110, y: 295 }
+    ],
+    portal: { x: 2825, y: GROUND_Y - 58, r: 44 },
+    guide: {
+      zoneLabel: 'Floor 4 • Jurang Lebar & Kristal Langit-Langit',
+      winCondition: 'Seberangi 4 jurang kristal hingga Gerbang Keluar Floor 4.',
+      hazardNote: 'Hati-hati kristal berduri di lantai maupun langit-langit. Atur ritme mendarat di platform bergerak.'
+    }
+  },
+  {
+    id: 5,
+    name: 'Floor 5: Gua Gema Dalam',
+    shortName: 'Gua Gema Dalam',
+    isCave: true,
+    timeOfDay: 'cave',
+    worldW: 3200,
+    pitfalls: [
+      { x: 430, w: 280 },
+      { x: 1000, w: 330 },
+      { x: 1640, w: 330 },
+      { x: 2290, w: 310 }
+    ],
+    movingPlatforms: [
+      { x: 515, y: 555, w: 108, h: 22, axis: 'x', range: 85, speed: 1.9, phase: 0 },
+      { x: 1105, y: 500, w: 108, h: 22, axis: 'y', range: 90, speed: 1.85, phase: 1.1 },
+      { x: 1750, y: 540, w: 108, h: 22, axis: 'x', range: 105, speed: 2.0, phase: 2.0 },
+      { x: 2390, y: 495, w: 108, h: 22, axis: 'x', range: 95, speed: 2.05, phase: 0.7 }
+    ],
+    updrafts: [
+      { x: 800, y: 235, w: 80, h: 413, force: 590 },
+      { x: 1445, y: 235, w: 80, h: 413, force: 590 },
+      { x: 2085, y: 240, w: 80, h: 408, force: 590 },
+      { x: 2710, y: 250, w: 80, h: 398, force: 590 }
+    ],
+    bats: [
+      { x: 750, y: 425, rangeX: 185, rangeY: 46, speed: 2.35, phase: 0.1, r: 21 },
+      { x: 1390, y: 340, rangeX: 190, rangeY: 44, speed: 2.4, phase: 1.6, r: 21 },
+      { x: 2020, y: 455, rangeX: 195, rangeY: 48, speed: 2.45, phase: 0.7, r: 21 },
+      { x: 2590, y: 375, rangeX: 180, rangeY: 42, speed: 2.5, phase: 2.4, r: 21 },
+      { x: 2880, y: 470, rangeX: 120, rangeY: 36, speed: 2.35, phase: 3.1, r: 20 }
+    ],
+    stalactites: [
+      { x: 350, y: 56, w: 32, h: 74, triggerDist: 165, dropSpeed: 530, respawnDelay: 2.4 },
+      { x: 910, y: 56, w: 32, h: 76, triggerDist: 165, dropSpeed: 540, respawnDelay: 2.4 },
+      { x: 1555, y: 56, w: 34, h: 76, triggerDist: 170, dropSpeed: 545, respawnDelay: 2.4 },
+      { x: 2205, y: 56, w: 34, h: 76, triggerDist: 170, dropSpeed: 550, respawnDelay: 2.3 },
+      { x: 2640, y: 56, w: 32, h: 74, triggerDist: 165, dropSpeed: 550, respawnDelay: 2.3 }
+    ],
+    crystals: [
+      { x: 735, y: GROUND_Y - 56, w: 56, h: 56, ceiling: false },
+      { x: 1365, y: GROUND_Y - 58, w: 58, h: 58, ceiling: false },
+      { x: 1495, y: 56, w: 60, h: 56, ceiling: true },
+      { x: 2015, y: GROUND_Y - 56, w: 56, h: 56, ceiling: false },
+      { x: 2150, y: 56, w: 60, h: 56, ceiling: true }
+    ],
+    rocks: [
+      { x: 895, y: GROUND_Y - 102, w: 62, h: 102 },
+      { x: 2815, y: GROUND_Y - 118, w: 66, h: 118 }
+    ],
+    extraLifeSpots: [
+      { x: 840, y: 270 },
+      { x: 1485, y: 275 },
+      { x: 2125, y: 280 },
+      { x: 2750, y: 290 }
+    ],
+    portal: { x: 3075, y: GROUND_Y - 58, r: 44 },
+    guide: {
+      zoneLabel: 'Floor 5 • Kedalaman Ekstrem',
+      winCondition: 'Bertahan melewati rintangan padat hingga Gerbang Keluar Floor 5.',
+      hazardNote: 'Stalaktit jatuh lebih cepat dan kelelawar terbang agresif. Ambil nyawa tambahan acak bila muncul di jalurmu!'
+    }
+  },
+  {
+    id: 6,
+    name: 'Floor 6: Palung Kegelapan',
+    shortName: 'Palung Kegelapan',
+    isCave: true,
+    timeOfDay: 'cave',
+    worldW: 3450,
+    pitfalls: [
+      { x: 420, w: 300 },
+      { x: 990, w: 350 },
+      { x: 1630, w: 350 },
+      { x: 2270, w: 350 },
+      { x: 2840, w: 260 }
+    ],
+    movingPlatforms: [
+      { x: 515, y: 550, w: 104, h: 22, axis: 'x', range: 92, speed: 2.05, phase: 0 },
+      { x: 1110, y: 495, w: 104, h: 22, axis: 'x', range: 110, speed: 2.1, phase: 1.2 },
+      { x: 1755, y: 485, w: 104, h: 22, axis: 'y', range: 95, speed: 2.0, phase: 0.5 },
+      { x: 2395, y: 525, w: 104, h: 22, axis: 'x', range: 110, speed: 2.15, phase: 2.1 },
+      { x: 2920, y: 535, w: 104, h: 22, axis: 'x', range: 78, speed: 2.1, phase: 1.4 }
+    ],
+    updrafts: [
+      { x: 805, y: 230, w: 80, h: 418, force: 605 },
+      { x: 1450, y: 225, w: 80, h: 423, force: 605 },
+      { x: 2095, y: 230, w: 80, h: 418, force: 605 },
+      { x: 2700, y: 235, w: 80, h: 413, force: 605 }
+    ],
+    bats: [
+      { x: 740, y: 415, rangeX: 195, rangeY: 48, speed: 2.5, phase: 0, r: 21 },
+      { x: 1380, y: 330, rangeX: 205, rangeY: 46, speed: 2.55, phase: 1.4, r: 21 },
+      { x: 1990, y: 445, rangeX: 200, rangeY: 50, speed: 2.6, phase: 0.6, r: 21 },
+      { x: 2580, y: 360, rangeX: 195, rangeY: 48, speed: 2.65, phase: 2.2, r: 21 },
+      { x: 3060, y: 430, rangeX: 150, rangeY: 40, speed: 2.55, phase: 1.1, r: 21 }
+    ],
+    stalactites: [
+      { x: 345, y: 56, w: 34, h: 76, triggerDist: 170, dropSpeed: 560, respawnDelay: 2.2 },
+      { x: 905, y: 56, w: 34, h: 78, triggerDist: 170, dropSpeed: 570, respawnDelay: 2.2 },
+      { x: 1555, y: 56, w: 34, h: 78, triggerDist: 175, dropSpeed: 575, respawnDelay: 2.2 },
+      { x: 2195, y: 56, w: 34, h: 78, triggerDist: 175, dropSpeed: 580, respawnDelay: 2.1 },
+      { x: 2775, y: 56, w: 34, h: 76, triggerDist: 175, dropSpeed: 580, respawnDelay: 2.1 }
+    ],
+    crystals: [
+      { x: 735, y: GROUND_Y - 58, w: 58, h: 58, ceiling: false },
+      { x: 1375, y: GROUND_Y - 58, w: 58, h: 58, ceiling: false },
+      { x: 1495, y: 56, w: 62, h: 58, ceiling: true },
+      { x: 2010, y: GROUND_Y - 58, w: 58, h: 58, ceiling: false },
+      { x: 2145, y: 56, w: 62, h: 58, ceiling: true },
+      { x: 2635, y: GROUND_Y - 58, w: 58, h: 58, ceiling: false }
+    ],
+    rocks: [
+      { x: 895, y: GROUND_Y - 108, w: 62, h: 108 },
+      { x: 2775, y: GROUND_Y - 108, w: 60, h: 108 }
+    ],
+    extraLifeSpots: [
+      { x: 845, y: 265 },
+      { x: 1490, y: 265 },
+      { x: 2135, y: 270 },
+      { x: 2740, y: 275 }
+    ],
+    portal: { x: 3325, y: GROUND_Y - 58, r: 44 },
+    guide: {
+      zoneLabel: 'Floor 6 • Lantai Terdalam Gua',
+      winCondition: 'Taklukkan 5 jurang dan seluruh jebakan menuju Gerbang Keluar terakhir!',
+      hazardNote: 'Kombinasi terpadat kelelawar, stalaktit jatuh, dan kristal berduri. Manfaatkan setiap arus udara dan nyawa tambahan acak.'
+    }
+  }
+];

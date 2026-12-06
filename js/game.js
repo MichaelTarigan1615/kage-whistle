@@ -4,6 +4,7 @@ import {
   WORLD_H,
   GROUND_Y,
   LEVELS,
+  CAVE_FLOORS,
   ADVENTURE_CONFIG,
   generateAdventureChunk,
   createFireflies,
@@ -51,6 +52,19 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     grass: [],
     fogBands: [],
     particles: [],
+    // Mode Cave (v4.1)
+    caveFloorIndex: 0,
+    lives: 3,
+    invulnTimer: 0,
+    lastSafePos: { x: 110, y: GROUND_Y - 24 },
+    pitfalls: [],
+    movingPlatforms: [],
+    updrafts: [],
+    bats: [],
+    stalactites: [],
+    crystals: [],
+    extraLives: [],
+    caveDust: [],
     chunkCache: new Map(),
     lastChunkSpanKey: '',
     lastTime: 0,
@@ -176,6 +190,118 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     callbacks.onEnergyUpdate?.(100, true);
   }
 
+  function isOverPitfall(px) {
+    for (const pit of state.pitfalls) {
+      if (px > pit.x + 8 && px < pit.x + pit.w - 8) return true;
+    }
+    return false;
+  }
+
+  function loadCaveFloor(idx, initialLives = 3) {
+    const floor = CAVE_FLOORS[idx] || CAVE_FLOORS[0];
+    state.playType = 'cave';
+    state.caveFloorIndex = idx;
+    state.worldConfig = floor;
+    state.worldW = floor.worldW;
+    state.levelElapsed = 0;
+    state.lives = Math.max(1, initialLives);
+    state.invulnTimer = 0;
+    state.lastSafePos = { x: 110, y: GROUND_Y - 24 };
+    state.shadowSource = 'gua';
+    state.player = { x: 110, y: GROUND_Y - 24, r: 22, vx: 0, vy: 0, facing: 1, trail: [] };
+
+    state.trees = [];
+    state.clouds = [];
+    state.orbs = [];
+    state.shrines = [];
+    state.fogBands = [];
+    state.fireflies = [];
+    state.grass = [];
+    state.particles = [];
+
+    state.rocks = floor.rocks.map(r => ({ ...r }));
+    state.pitfalls = floor.pitfalls.map(p => ({ ...p }));
+    state.movingPlatforms = floor.movingPlatforms.map(mp => ({
+      ...mp,
+      curX: mp.x,
+      curY: mp.y,
+      prevX: mp.x,
+      prevY: mp.y
+    }));
+    state.updrafts = floor.updrafts.map(u => ({ ...u }));
+    state.bats = floor.bats.map(b => ({ ...b, curX: b.x, curY: b.y }));
+    state.stalactites = floor.stalactites.map(s => ({
+      ...s,
+      curY: s.y,
+      status: 'idle',
+      timer: 0
+    }));
+    state.crystals = floor.crystals.map(c => ({ ...c }));
+    state.portal = { ...floor.portal };
+
+    // Random extra lives: tiap kandidat spot punya peluang acak (~58%) untuk memunculkan nyawa tambahan (+1)
+    state.extraLives = [];
+    const spots = floor.extraLifeSpots || [];
+    for (const sp of spots) {
+      if (Math.random() < 0.58) {
+        state.extraLives.push({ x: sp.x, y: sp.y, collected: false, phase: Math.random() * Math.PI * 2 });
+      }
+    }
+
+    // Subterranean cave dust motes
+    state.caveDust = [];
+    const dustCount = Math.round(floor.worldW / 65);
+    for (let i = 0; i < dustCount; i++) {
+      state.caveDust.push({
+        x: Math.random() * floor.worldW,
+        y: 80 + Math.random() * (GROUND_Y - 110),
+        r: 1.0 + Math.random() * 1.8,
+        phase: Math.random() * Math.PI * 2,
+        vy: 6 + Math.random() * 10
+      });
+    }
+
+    cam.x = 0;
+    callbacks.onCaveLoaded?.(idx, floor, state.lives);
+  }
+
+  function damageCavePlayer(respawnAtSafe) {
+    state.lives = Math.max(0, state.lives - 1);
+    state.invulnTimer = 1.65;
+    audioEngine.sfxHurt();
+    spawnParticles(state.player.x, state.player.y, '#fb7185', 16);
+    callbacks.onLivesUpdate?.(state.lives);
+
+    if (state.lives <= 0) {
+      audioEngine.sfxFail();
+      callbacks.onCaveGameOver?.(state.caveFloorIndex);
+      return;
+    }
+
+    if (respawnAtSafe) {
+      state.player.x = state.lastSafePos.x;
+      state.player.y = state.lastSafePos.y;
+      state.player.vx = 0;
+      state.player.vy = 0;
+      state.player.trail = [];
+    }
+  }
+
+  function handleCaveFloorComplete() {
+    const idx = state.caveFloorIndex;
+    progress.caveFloors[idx].cleared = true;
+    if (idx + 1 < CAVE_FLOORS.length) {
+      progress.caveFloors[idx + 1].unlocked = true;
+    }
+    saveProgress(progress);
+    audioEngine.sfxWin();
+    callbacks.onCaveFloorComplete?.({
+      floorIndex: idx,
+      livesLeft: state.lives,
+      hasNextFloor: idx + 1 < CAVE_FLOORS.length
+    });
+  }
+
   function isUnderShadowCaster(px, py, cx, cy, rx, ry) {
     if (py < cy - ry * 0.2) return false;
     const dy = py - cy;
@@ -247,6 +373,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     const cfg = state.worldConfig;
     const isNight = Boolean(cfg.isNight);
     const isEndless = Boolean(cfg.isEndless);
+    const isCave = Boolean(cfg.isCave);
 
     // Backsound aktif di Homescreen, Lobby, Guide, dan Playing (hening hanya saat Paused)
     const soundActive = state.mode !== 'paused';
@@ -260,7 +387,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     state.time += dt;
     const activeZone = audioEngine.updateAudioAnalysis();
 
-    if (!isNight) {
+    if (!isNight && !isCave) {
       state.sunAngle = cfg.sunBaseAngle + Math.sin(state.time * cfg.sunSwingSpeed) * cfg.sunSwingAmp;
     }
 
@@ -323,14 +450,72 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
       lift = true;
     }
 
-    const speedX = isNight ? 280 : 255;
+    if (isCave && state.invulnTimer > 0) {
+      state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+    }
+
+    // Update Cave moving platforms, bats, stalactites before player step
+    if (isCave) {
+      for (const mp of state.movingPlatforms) {
+        mp.prevX = mp.curX;
+        mp.prevY = mp.curY;
+        const offset = Math.sin(state.time * mp.speed + mp.phase) * mp.range;
+        if (mp.axis === 'x') mp.curX = mp.x + offset;
+        else mp.curY = mp.y + offset;
+      }
+      for (const b of state.bats) {
+        b.curX = b.x + Math.sin(state.time * b.speed + b.phase) * b.rangeX;
+        b.curY = b.y + Math.cos(state.time * (b.speed * 1.45) + b.phase) * b.rangeY;
+      }
+      for (const st of state.stalactites) {
+        if (st.status === 'idle') {
+          if (Math.abs(p.x - (st.x + st.w * 0.5)) < st.triggerDist && p.y > st.y) {
+            st.status = 'shake';
+            st.timer = 0.52;
+          }
+        } else if (st.status === 'shake') {
+          st.timer -= dt;
+          if (st.timer <= 0) {
+            st.status = 'fall';
+          }
+        } else if (st.status === 'fall') {
+          st.curY += st.dropSpeed * dt;
+          if (st.curY + st.h >= GROUND_Y + 20) {
+            spawnParticles(st.x + st.w * 0.5, GROUND_Y - 4, '#94a3b8', 8);
+            st.status = 'cooldown';
+            st.timer = st.respawnDelay;
+          }
+        } else if (st.status === 'cooldown') {
+          st.timer -= dt;
+          if (st.timer <= 0) {
+            st.curY = st.y;
+            st.status = 'idle';
+          }
+        }
+      }
+    }
+
+    const speedX = isNight ? 280 : (isCave ? 260 : 255);
     p.vx += (moveX * speedX - p.vx) * Math.min(1, dt * 10);
+
+    // Cave updraft assistance
+    let inUpdraft = false;
+    if (isCave) {
+      for (const u of state.updrafts) {
+        if (p.x + p.r > u.x && p.x - p.r < u.x + u.w && p.y + p.r > u.y && p.y - p.r < u.y + u.h) {
+          inUpdraft = true;
+          p.vy -= u.force * dt;
+          if (p.vy < -280) p.vy = -280;
+          if (Math.random() < 0.3) spawnParticles(p.x + (Math.random() - 0.5) * 24, p.y + p.r, '#5eead4', 1);
+        }
+      }
+    }
 
     if (lift) {
       p.vy += (-285 - p.vy) * Math.min(1, dt * 8);
-    } else {
+    } else if (!inUpdraft) {
       p.vy += 345 * dt;
-      if (p.vy > 250) p.vy = 250;
+      if (p.vy > (isCave ? 330 : 250)) p.vy = isCave ? 330 : 250;
     }
 
     p.x += p.vx * dt;
@@ -345,8 +530,15 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
       }
     }
 
+    const prevBottom = p.y + p.r;
     p.y += p.vy * dt;
-    p.y = Math.max(p.r + 24, Math.min(GROUND_Y - p.r, p.y));
+    const minY = isCave ? p.r + 58 : p.r + 24;
+    if (isCave && isOverPitfall(p.x)) {
+      p.y = Math.max(minY, p.y);
+    } else {
+      p.y = Math.max(minY, Math.min(GROUND_Y - p.r, p.y));
+    }
+
     for (const rock of state.rocks) {
       if (circleRectOverlap(p.x, p.y, p.r, rock)) {
         if (p.vy > 0) p.y = rock.y - p.r - 0.5;
@@ -355,11 +547,103 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
       }
     }
 
+    // Moving stone platforms (Mode Cave)
+    let onMovingPlatform = false;
+    if (isCave) {
+      for (const mp of state.movingPlatforms) {
+        const rect = { x: mp.curX, y: mp.curY, w: mp.w, h: mp.h };
+        if (circleRectOverlap(p.x, p.y, p.r, rect)) {
+          if (p.vy >= 0 && prevBottom <= mp.curY + 14) {
+            p.y = mp.curY - p.r - 0.5;
+            p.vy = 0;
+            p.x += (mp.curX - mp.prevX);
+            p.y += (mp.curY - mp.prevY);
+            onMovingPlatform = true;
+          } else if (p.vy < 0 && p.y > mp.curY + mp.h * 0.5) {
+            p.y = mp.curY + mp.h + p.r + 0.5;
+            p.vy = 0;
+          }
+        }
+      }
+    }
+
     p.trail.push({ x: p.x, y: p.y });
     if (p.trail.length > 16) p.trail.shift();
 
-    // Cek bayangan & pengurangan energi (Pagi lebih lambat, Siang lebih cepat; Malam Adventure bebas total)
-    if (!isNight) {
+    // === MODE CAVE LOGIC ===
+    if (isCave) {
+      callbacks.onShadowStatus?.('gua');
+
+      // Record safe checkpoint on solid ground away from pitfalls & crystals
+      if (!isOverPitfall(p.x) && p.y >= GROUND_Y - p.r - 3 && !onMovingPlatform) {
+        let nearHazard = false;
+        for (const cr of state.crystals) {
+          if (!cr.ceiling && Math.abs(p.x - (cr.x + cr.w * 0.5)) < cr.w + 26) nearHazard = true;
+        }
+        if (!nearHazard) {
+          state.lastSafePos = { x: p.x, y: GROUND_Y - p.r - 4 };
+        }
+      }
+
+      // Fell into a chasm
+      if (p.y > WORLD_H + 34) {
+        damageCavePlayer(true);
+        return;
+      }
+
+      // Extra life random pickups (can exceed 3 lives!)
+      for (const heart of state.extraLives) {
+        if (!heart.collected) {
+          const hy = heart.y + Math.sin(state.time * 3.2 + heart.phase) * 7;
+          if (Math.hypot(p.x - heart.x, p.y - hy) < p.r + 18) {
+            heart.collected = true;
+            state.lives += 1;
+            audioEngine.sfxLife();
+            spawnParticles(heart.x, hy, '#fb7185', 16);
+            callbacks.onLivesUpdate?.(state.lives);
+          }
+        }
+      }
+
+      // Hazard collisions (bats, falling stalactites, spiky crystals)
+      if (state.invulnTimer <= 0) {
+        let hit = false;
+        for (const b of state.bats) {
+          if (Math.hypot(p.x - b.curX, p.y - b.curY) < p.r + b.r - 5) {
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) {
+          for (const st of state.stalactites) {
+            if (st.status === 'fall' || st.status === 'shake') {
+              if (circleRectOverlap(p.x, p.y, p.r - 4, { x: st.x + 4, y: st.curY + 6, w: st.w - 8, h: st.h - 10 })) {
+                hit = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!hit) {
+          for (const cr of state.crystals) {
+            if (circleRectOverlap(p.x, p.y, p.r - 4, { x: cr.x + 6, y: cr.y + 6, w: cr.w - 12, h: cr.h - 10 })) {
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (hit) {
+          damageCavePlayer(false);
+          if (state.lives <= 0) return;
+        }
+      }
+
+      // Reached Cave Exit Gate
+      if (state.portal && Math.hypot(p.x - state.portal.x, p.y - state.portal.y) < p.r + state.portal.r) {
+        handleCaveFloorComplete();
+        return;
+      }
+    } else if (!isNight) {
       const source = getShadowSource(p.x, p.y);
       state.shadowSource = source;
       const drain = cfg.drainRate || 22;
@@ -452,6 +736,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     setFacing,
     loadSurvivalLevel,
     loadAdventureWorld,
+    loadCaveFloor,
     resize,
     render,
     startLoop

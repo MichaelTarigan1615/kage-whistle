@@ -93,6 +93,17 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     playTone(220, 0.35, 'sawtooth', 0.06, 110);
   }
 
+  function sfxHurt() {
+    playTone(190, 0.16, 'sawtooth', 0.075);
+    setTimeout(() => playTone(125, 0.22, 'triangle', 0.08), 85);
+  }
+
+  function sfxLife() {
+    playTone(587.33, 0.11, 'sine', 0.07);
+    setTimeout(() => playTone(783.99, 0.12, 'sine', 0.07), 80);
+    setTimeout(() => playTone(1174.66, 0.22, 'triangle', 0.075), 165);
+  }
+
   // --- 3 Distinct Forest Soundscapes (Pagi, Siang, Malam) ---
   function initAmbience() {
     if (ambience.initialized) return;
@@ -416,7 +427,87 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     ambience.nextCicadaAt = nowMs + 700;
     ambience.nextCricketAt = nowMs + 500;
     ambience.nextOwlAt = nowMs + 1600;
+    function triggerWaterDrop() {
+      if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
+      const actx = audio.sfxCtx;
+      const now = actx.currentTime;
+      const baseF = 880 + Math.random() * 520;
+      const peakGain = 0.095 + Math.random() * 0.05;
+
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseF, now);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 1.72, now + 0.065);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(ambience.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.14);
+
+      const echo = actx.createOscillator();
+      const eGain = actx.createGain();
+      echo.type = 'sine';
+      echo.frequency.setValueAtTime(baseF * 0.98, now + 0.175);
+      echo.frequency.exponentialRampToValueAtTime(baseF * 1.65, now + 0.235);
+      eGain.gain.setValueAtTime(0.0001, now + 0.175);
+      eGain.gain.linearRampToValueAtTime(peakGain * 0.4, now + 0.185);
+      eGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+      echo.connect(eGain);
+      eGain.connect(ambience.masterGain);
+      echo.start(now + 0.175);
+      echo.stop(now + 0.34);
+    }
+
+    function triggerBatSqueak() {
+      if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
+      const actx = audio.sfxCtx;
+      const now = actx.currentTime;
+      const chirps = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < chirps; i++) {
+        const t0 = now + i * (0.075 + Math.random() * 0.035);
+        const startF = 3150 + Math.random() * 900;
+        const endF = startF * (0.68 + Math.random() * 0.1);
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(startF, t0);
+        osc.frequency.exponentialRampToValueAtTime(endF, t0 + 0.048);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.062 + Math.random() * 0.03, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.058);
+        osc.connect(gain);
+        gain.connect(ambience.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.065);
+      }
+
+      const dur = 0.26;
+      const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * dur), actx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        const env = Math.sin((i / d.length) * Math.PI) * (0.55 + 0.45 * Math.sin(i * 0.018));
+        d[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = actx.createBufferSource();
+      src.buffer = buf;
+      const bp = actx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(520, now);
+      bp.Q.setValueAtTime(1.8, now);
+      const wg = actx.createGain();
+      wg.gain.setValueAtTime(0.05, now);
+      src.connect(bp);
+      bp.connect(wg);
+      wg.connect(ambience.masterGain);
+      src.start(now);
+    }
+
     ambience.nextWolfAt = nowMs + 7500;
+    ambience.nextWaterDropAt = nowMs + 650;
+    ambience.nextBatAt = nowMs + 1900;
 
     ambience.wildlifeTimer = setInterval(() => {
       if (!ambience.active || audio.sfxMuted) return;
@@ -448,6 +539,15 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
           triggerWolfHowl();
           ambience.nextWolfAt = t + 10500 + Math.random() * 8500; // Occasional wolf howl
         }
+      } else if (ambience.timeOfDay === 'cave') {
+        if (t >= ambience.nextWaterDropAt) {
+          triggerWaterDrop();
+          ambience.nextWaterDropAt = t + 1050 + Math.random() * 1650;
+        }
+        if (t >= ambience.nextBatAt) {
+          triggerBatSqueak();
+          ambience.nextBatAt = t + 2600 + Math.random() * 2800;
+        }
       }
     }, 220);
   }
@@ -462,8 +562,8 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     ambience.masterGain.gain.setTargetAtTime(playing ? bgmLevel : 0.0001, now, 0.14);
     if (!playing) return;
 
-    if (ambience.timeOfDay === 'night') {
-      // Malam hari (Adventure): HILANGKAN sepenuhnya suara hembusan angin -> hanya jangkrik, burung hantu, serigala
+    if (ambience.timeOfDay === 'night' || ambience.timeOfDay === 'cave') {
+      // Malam hari (Adventure) & Gua (Cave): hilangkan angin hutan -> hanya satwa/tetesan air gua
       ambience.windGain.gain.setTargetAtTime(0.0001, now, 0.2);
       ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
     } else if (ambience.timeOfDay === 'noon') {
@@ -678,6 +778,8 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     sfxEnter,
     sfxOrb,
     sfxWin,
-    sfxFail
+    sfxFail,
+    sfxHurt,
+    sfxLife
   };
 }

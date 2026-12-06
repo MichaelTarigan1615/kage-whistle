@@ -6,6 +6,10 @@ export function renderWorld(ctx, canvas, state, cam, activeWhistleZone) {
   const w = canvas.width;
   const h = canvas.height;
   const cfg = state.worldConfig;
+  if (cfg.isCave) {
+    renderCaveWorld(ctx, canvas, state, cam, activeWhistleZone);
+    return;
+  }
   const isNight = Boolean(cfg.isNight);
   const isMorning = cfg.timeOfDay === 'morning';
   const isNoon = cfg.timeOfDay === 'noon';
@@ -510,5 +514,370 @@ function drawMossyRock(ctx, r, isNight) {
   ctx.quadraticCurveTo(r.x + r.w * 0.52, r.y + 10, r.x + r.w * 0.14, r.y + 16);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
+}
+
+
+// =========================================================
+// RENDERER MODE CAVE (v4.1): Gua Gelap, Jurang, Platform, Updraft, Kelelawar, Stalaktit, Kristal & Nyawa Acak
+// =========================================================
+function renderCaveWorld(ctx, canvas, state, cam, activeWhistleZone) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const viewLeft = cam.x - 160;
+  const viewRight = cam.x + cam.viewW + 160;
+  const drawW = viewRight - viewLeft;
+
+  ctx.save();
+  ctx.clearRect(0, 0, w, h);
+
+  // Screen shake ringan saat baru terkena jebakan
+  if (state.invulnTimer > 1.35) {
+    const mag = 4.5 * ((state.invulnTimer - 1.35) / 0.3);
+    ctx.translate(Math.sin(state.time * 60) * mag, Math.cos(state.time * 54) * mag);
+  }
+
+  ctx.translate(0, cam.offsetY);
+  ctx.scale(cam.scale, cam.scale);
+  ctx.translate(-cam.x, 0);
+
+  // 1. Latar Gua Gelap & Suram
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+  bgGrad.addColorStop(0, '#05070c');
+  bgGrad.addColorStop(0.45, '#0d111c');
+  bgGrad.addColorStop(1, '#070910');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(viewLeft, 0, drawW, WORLD_H);
+
+  // 2. Siluet Dinding & Lengkungan Batu Gua (parallax halus)
+  ctx.fillStyle = 'rgba(20, 26, 40, 0.55)';
+  const archStart = Math.floor(viewLeft / 340) - 1;
+  const archEnd = Math.ceil(viewRight / 340) + 1;
+  for (let i = archStart; i <= archEnd; i++) {
+    const ax = i * 340;
+    ctx.beginPath();
+    ctx.moveTo(ax, 0);
+    ctx.lineTo(ax + 115, 0);
+    ctx.quadraticCurveTo(ax + 70, 240, ax + 145, WORLD_H);
+    ctx.lineTo(ax, WORLD_H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3. Langit-langit Gua Berbatu
+  ctx.fillStyle = '#111623';
+  ctx.beginPath();
+  ctx.moveTo(viewLeft, 0);
+  for (let x = Math.floor(viewLeft / 80) * 80; x <= viewRight + 80; x += 80) {
+    const jag = 48 + Math.sin(x * 0.017) * 10 + Math.cos(x * 0.043) * 6;
+    ctx.lineTo(x, jag);
+  }
+  ctx.lineTo(viewRight + 80, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // 4. Debu Gua Melayang
+  for (const d of state.caveDust) {
+    if (d.x < viewLeft || d.x > viewRight) continue;
+    const dy = d.y + Math.sin(state.time * 0.8 + d.phase) * 10;
+    ctx.fillStyle = `rgba(148, 163, 184, ${0.14 + 0.1 * Math.sin(state.time + d.phase)})`;
+    ctx.beginPath();
+    ctx.arc(d.x, dy, d.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Arus Udara Gua (Updrafts)
+  for (const u of state.updrafts) {
+    if (u.x + u.w < viewLeft || u.x > viewRight) continue;
+    const uGrad = ctx.createLinearGradient(u.x, u.y + u.h, u.x, u.y);
+    uGrad.addColorStop(0, 'rgba(45, 212, 191, 0.22)');
+    uGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.08)');
+    uGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = uGrad;
+    ctx.fillRect(u.x, u.y, u.w, u.h);
+
+    // Garis aliran udara naik
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.36)';
+    ctx.lineWidth = 2;
+    for (let s = 0; s < 3; s++) {
+      const lx = u.x + u.w * (0.22 + s * 0.28);
+      const offset = ((state.time * 135 + s * 95) % u.h);
+      const y1 = u.y + u.h - offset;
+      const y2 = Math.max(u.y, y1 - 44);
+      ctx.beginPath();
+      ctx.moveTo(lx + Math.sin(state.time * 3 + s) * 4, y1);
+      ctx.lineTo(lx - Math.sin(state.time * 3 + s) * 4, y2);
+      ctx.stroke();
+    }
+  }
+
+  // 6. Lantai Gua dengan Celah Jurang (Pitfalls)
+  const pits = [...state.pitfalls].sort((a, b) => a.x - b.x);
+  let cursor = Math.min(0, viewLeft);
+  const segments = [];
+  for (const pit of pits) {
+    if (pit.x > cursor) segments.push({ x: cursor, w: pit.x - cursor });
+    cursor = Math.max(cursor, pit.x + pit.w);
+  }
+  segments.push({ x: cursor, w: Math.max(state.worldW, viewRight) - cursor + 200 });
+
+  for (const seg of segments) {
+    const fg = ctx.createLinearGradient(0, GROUND_Y, 0, WORLD_H);
+    fg.addColorStop(0, '#1e2536');
+    fg.addColorStop(0.22, '#131826');
+    fg.addColorStop(1, '#080a10');
+    ctx.fillStyle = fg;
+    ctx.fillRect(seg.x, GROUND_Y, seg.w, WORLD_H - GROUND_Y + 40);
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.2)';
+    ctx.fillRect(seg.x, GROUND_Y, seg.w, 3);
+  }
+
+  // Kabut gelap di mulut jurang agar bahaya jelas terlihat
+  for (const pit of pits) {
+    const abyss = ctx.createLinearGradient(0, GROUND_Y - 10, 0, WORLD_H);
+    abyss.addColorStop(0, 'rgba(225, 29, 72, 0.08)');
+    abyss.addColorStop(0.5, 'rgba(15, 10, 20, 0.72)');
+    abyss.addColorStop(1, 'rgba(4, 4, 9, 0.98)');
+    ctx.fillStyle = abyss;
+    ctx.fillRect(pit.x, GROUND_Y - 10, pit.w, WORLD_H - GROUND_Y + 30);
+  }
+
+  // 7. Batu Statis Gua
+  for (const r of state.rocks) {
+    if (r.x + r.w < viewLeft || r.x > viewRight) continue;
+    const rg = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
+    rg.addColorStop(0, '#333d54');
+    rg.addColorStop(1, '#141926');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.roundRect(r.x, r.y, r.w, r.h, [10, 10, 0, 0]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // 8. Platform Batu Bergerak (Objek Pembantu)
+  for (const mp of state.movingPlatforms) {
+    if (mp.curX + mp.w < viewLeft || mp.curX > viewRight) continue;
+    ctx.save();
+    const pg = ctx.createLinearGradient(mp.curX, mp.curY, mp.curX, mp.curY + mp.h);
+    pg.addColorStop(0, '#475569');
+    pg.addColorStop(1, '#1e293b');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.roundRect(mp.curX, mp.curY, mp.w, mp.h, 8);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Garis rune bercahaya di tengah platform
+    ctx.fillStyle = 'rgba(94, 234, 212, 0.7)';
+    ctx.fillRect(mp.curX + 14, mp.curY + mp.h * 0.5 - 1.5, mp.w - 28, 3);
+    ctx.restore();
+  }
+
+  // 9. Kristal Berduri (Perangkap Statis)
+  for (const cr of state.crystals) {
+    if (cr.x + cr.w < viewLeft || cr.x > viewRight) continue;
+    ctx.save();
+    const spikes = 3;
+    const sw = cr.w / spikes;
+    for (let i = 0; i < spikes; i++) {
+      const sx = cr.x + i * sw;
+      const tipX = sx + sw * 0.5;
+      const tipY = cr.ceiling ? cr.y + cr.h : cr.y;
+      const baseY = cr.ceiling ? cr.y : cr.y + cr.h;
+      const cg = ctx.createLinearGradient(tipX, baseY, tipX, tipY);
+      cg.addColorStop(0, '#4c0519');
+      cg.addColorStop(0.55, '#be123c');
+      cg.addColorStop(1, '#fda4af');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(sx + 1, baseY);
+      ctx.lineTo(tipX, tipY);
+      ctx.lineTo(sx + sw - 1, baseY);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 10. Stalaktit Jatuh (Perangkap Bergerak)
+  for (const st of state.stalactites) {
+    if (st.status === 'cooldown') continue;
+    if (st.x + st.w < viewLeft || st.x > viewRight) continue;
+    ctx.save();
+    const shakeX = st.status === 'shake' ? Math.sin(state.time * 68) * 3.5 : 0;
+    const sx = st.x + shakeX;
+    const sg = ctx.createLinearGradient(sx, st.curY, sx, st.curY + st.h);
+    sg.addColorStop(0, '#334155');
+    sg.addColorStop(0.7, '#64748b');
+    sg.addColorStop(1, st.status === 'shake' ? '#fca5a5' : '#cbd5e1');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(sx, st.curY);
+    ctx.lineTo(sx + st.w, st.curY);
+    ctx.lineTo(sx + st.w * 0.5, st.curY + st.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 11. Kawanan Kelelawar (Objek Penghalang Bergerak)
+  for (const b of state.bats) {
+    if (b.curX + 40 < viewLeft || b.curX - 40 > viewRight) continue;
+    ctx.save();
+    ctx.translate(b.curX, b.curY);
+    const flap = Math.sin(state.time * 16 + b.phase) * 10;
+    ctx.fillStyle = '#1e1b2e';
+    ctx.strokeStyle = '#6d28d9';
+    ctx.lineWidth = 1.5;
+    // Sayap kiri & kanan
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-14, -12 + flap, -24, 2 + flap * 0.6);
+    ctx.quadraticCurveTo(-12, 8, 0, 5);
+    ctx.quadraticCurveTo(12, 8, 24, 2 + flap * 0.6);
+    ctx.quadraticCurveTo(14, -12 + flap, 0, 0);
+    ctx.fill();
+    ctx.stroke();
+    // Tubuh & mata merah menyala
+    ctx.fillStyle = '#0f0d1a';
+    ctx.beginPath();
+    ctx.arc(0, 1, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.arc(-2.6, 0, 1.8, 0, Math.PI * 2);
+    ctx.arc(2.6, 0, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 12. Nyawa Tambahan Acak (+1 Hati)
+  for (const heart of state.extraLives) {
+    if (heart.collected) continue;
+    if (heart.x + 40 < viewLeft || heart.x - 40 > viewRight) continue;
+    const hy = heart.y + Math.sin(state.time * 3.2 + heart.phase) * 7;
+    ctx.save();
+    const glow = ctx.createRadialGradient(heart.x, hy, 4, heart.x, hy, 28);
+    glow.addColorStop(0, 'rgba(251, 113, 133, 0.72)');
+    glow.addColorStop(1, 'rgba(251, 113, 133, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(heart.x, hy, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bentuk hati
+    ctx.translate(heart.x, hy);
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.moveTo(0, 9);
+    ctx.bezierCurveTo(-12, 1, -13, -10, -5, -10);
+    ctx.bezierCurveTo(-1, -10, 0, -6, 0, -5);
+    ctx.bezierCurveTo(0, -6, 1, -10, 5, -10);
+    ctx.bezierCurveTo(13, -10, 12, 1, 0, 9);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 13. Gerbang Keluar Gua (Pintu Cahaya)
+  if (state.portal) {
+    const pt = state.portal;
+    const pGlow = ctx.createRadialGradient(pt.x, pt.y, 6, pt.x, pt.y, pt.r * 2.1);
+    pGlow.addColorStop(0, 'rgba(253, 224, 71, 0.78)');
+    pGlow.addColorStop(0.5, 'rgba(52, 211, 153, 0.35)');
+    pGlow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    ctx.fillStyle = pGlow;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#061a14';
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r * 0.78, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r * (0.48 + 0.08 * Math.sin(state.time * 4)), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 14. Partikel Efek
+  for (const pt of state.particles) {
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = Math.max(0, pt.life * 1.4);
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 15. Karakter Bayangan (berkedip saat invulnerable)
+  const p = state.player;
+  const blinkOff = state.invulnTimer > 0 && Math.floor(state.time * 16) % 2 === 0;
+  if (!blinkOff) {
+    // Cahaya redup alami di sekitar karakter dalam gua gelap
+    const aura = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, 145);
+    aura.addColorStop(0, 'rgba(94, 234, 212, 0.16)');
+    aura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 145, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jejak bayangan
+    for (let i = 0; i < p.trail.length; i++) {
+      const tr = p.trail[i];
+      const alpha = (i / p.trail.length) * 0.3;
+      ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, p.r * (0.45 + 0.45 * (i / p.trail.length)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Tubuh karakter
+    ctx.fillStyle = '#070b14';
+    ctx.strokeStyle = activeWhistleZone === 'lift' ? '#38bdf8' : (activeWhistleZone === 'glide' ? '#34d399' : '#94a3b8');
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mata menyala searah pandangan
+    const ex = p.x + p.facing * 6;
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(ex - 4, p.y - 3, 3.2, 0, Math.PI * 2);
+    ctx.arc(ex + 4, p.y - 3, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Indikator arah panah
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    const tipX = p.x + p.facing * (p.r + 12);
+    ctx.moveTo(tipX, p.y);
+    ctx.lineTo(tipX - p.facing * 7, p.y - 5);
+    ctx.lineTo(tipX - p.facing * 7, p.y + 5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  // 16. Vignette Gua Gelap di tepi layar (suasana suram tanpa menutupi rintangan)
+  ctx.save();
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.28, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+  vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vig.addColorStop(1, 'rgba(2, 4, 10, 0.58)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }

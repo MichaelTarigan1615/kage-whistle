@@ -124,3 +124,12 @@ canvas {
 .star-dim {
   color: rgba(148, 163, 184, 0.28);
 }
+
+.stone-btn-cave {
+  background: linear-gradient(180deg, rgba(46, 26, 48, 0.94), rgba(22, 14, 28, 0.96));
+  border-color: rgba(244, 114, 182, 0.34);
+}
+.stone-btn-cave:hover {
+  border-color: rgba(251, 113, 133, 0.68);
+  box-shadow: 0 12px 26px rgba(225, 29, 72, 0.22);
+}

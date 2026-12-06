@@ -1,6 +1,6 @@
 // js/main.js — Entry Point Kage Whistle v4.0: Homescreen, Lobby Bersih, Panduan Per-Level, Survival 6 Level & Endless Adventure
 
-import { LEVELS } from './levels.js';
+import { LEVELS, CAVE_FLOORS } from './levels.js';
 import { loadProgress, saveProgress, createDefaultProgress } from './storage.js';
 import { createAudioEngine } from './audio.js';
 import { createGameEngine, formatTime } from './game.js';
@@ -16,6 +16,9 @@ function boot() {
   const hudEnergyBar = document.getElementById('hudEnergyBar');
   const hudEnergyText = document.getElementById('hudEnergyText');
   const hudAdventureBadge = document.getElementById('hudAdventureBadge');
+  const hudLivesWrap = document.getElementById('hudLivesWrap');
+  const hudLivesHearts = document.getElementById('hudLivesHearts');
+  const hudLivesCount = document.getElementById('hudLivesCount');
   const hudCenterPill = document.getElementById('hudCenterPill');
   const hudOrbsWrap = document.getElementById('hudOrbsWrap');
   const hudOrbsDivider = document.getElementById('hudOrbsDivider');
@@ -38,7 +41,11 @@ function boot() {
   const btnModeSurvival = document.getElementById('btnModeSurvival');
   const btnCloseSurvival = document.getElementById('btnCloseSurvival');
   const btnPlayAdventure = document.getElementById('btnPlayAdventure');
-  const btnModeSoon1 = document.getElementById('btnModeSoon1');
+  const btnModeCave = document.getElementById('btnModeCave');
+  const caveModal = document.getElementById('caveModal');
+  const btnCloseCave = document.getElementById('btnCloseCave');
+  const caveFloorsGrid = document.getElementById('caveFloorsGrid');
+  const caveProgressReadout = document.getElementById('caveProgressReadout');
   const btnModeSoon2 = document.getElementById('btnModeSoon2');
   const levelCardsGrid = document.getElementById('levelCardsGrid');
   const totalStarsReadout = document.getElementById('totalStarsReadout');
@@ -100,10 +107,10 @@ function boot() {
 
   const progress = loadProgress();
 
-let toastTimer = null;
+  let toastTimer = null;
   let toastHideTimer = null;
 
-  function showToast(msg, duration = 2000) {
+  function showToast(msg, duration = 3000) {
     if (toastTimer) clearTimeout(toastTimer);
     if (toastHideTimer) clearTimeout(toastHideTimer);
 
@@ -132,6 +139,24 @@ let toastTimer = null;
       toastBanner.classList.add('hidden');
       toastHideTimer = null;
     }, 500);
+  }
+
+  function renderLivesUI(lives) {
+    const shown = Math.min(lives, 5);
+    hudLivesHearts.innerHTML = '&#9829;'.repeat(Math.max(0, shown)) + (lives > 5 ? '+' : '');
+    hudLivesCount.innerHTML = `&times;${lives}`;
+  }
+
+  let caveRunActive = false;
+
+  function resetCaveProgress() {
+    caveRunActive = false;
+    progress.caveFloors = CAVE_FLOORS.map((_, i) => ({
+      unlocked: i === 0,
+      cleared: false
+    }));
+    game.state.lives = 3;
+    game.state.caveFloorIndex = 0;
   }
 
   function detectDeviceUI() {
@@ -213,6 +238,7 @@ let toastTimer = null;
         hudLevel.textContent = isAdv ? 'MALAM' : `${info.levelIdx + 1}/${info.totalLevels}`;
         hudEnergyWrap.classList.toggle('hidden', isAdv);
         hudAdventureBadge.classList.toggle('hidden', !isAdv);
+        hudLivesWrap.classList.add('hidden');
         hudOrbsWrap.classList.toggle('hidden', isAdv);
         hudOrbsDivider.classList.toggle('hidden', isAdv);
         hudCenterPill.classList.toggle('hidden', isAdv);
@@ -236,7 +262,10 @@ let toastTimer = null;
         }
       },
       onShadowStatus(source) {
-        if (source === 'malam') {
+        if (source === 'gua') {
+          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+          shadowStatusText.textContent = 'Gua Gelap • Hati-hati Jebakan';
+        } else if (source === 'malam') {
           shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-300';
           shadowStatusText.textContent = 'Rimba Malam • Tanpa Batas';
         } else if (source === 'none') {
@@ -262,6 +291,25 @@ let toastTimer = null;
       },
       onGameOver() {
         showOverlay('gameover');
+      },
+      onCaveLoaded(idx, floor, lives) {
+        hudLevel.textContent = `F${idx + 1}/6`;
+        hudEnergyWrap.classList.add('hidden');
+        hudAdventureBadge.classList.add('hidden');
+        hudLivesWrap.classList.remove('hidden');
+        hudCenterPill.classList.add('hidden');
+        renderLivesUI(lives);
+        levelNameFooter.textContent = floor.name;
+        handleResize();
+      },
+      onLivesUpdate(lives) {
+        renderLivesUI(lives);
+      },
+      onCaveFloorComplete(meta) {
+        showOverlay('cave_complete', meta);
+      },
+      onCaveGameOver(floorIdx) {
+        showOverlay('cave_gameover', { floorIdx });
       }
     }
   });
@@ -295,7 +343,25 @@ let toastTimer = null;
     whistleTestBox.classList.toggle('hidden', type !== 'level_guide');
 
     if (type === 'level_guide') {
-      if (game.state.playType === 'adventure') {
+      if (game.state.playType === 'cave') {
+        const fl = CAVE_FLOORS[game.state.caveFloorIndex];
+        overlayBadge.textContent = `Mode Cave • Floor ${game.state.caveFloorIndex + 1} / ${CAVE_FLOORS.length}`;
+        overlayTitle.textContent = fl.shortName;
+        overlayDesc.textContent = fl.guide.winCondition;
+        levelGuideDetails.classList.remove('hidden');
+
+        guideZoneTag.textContent = fl.guide.zoneLabel;
+        guideZoneTag.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-200 border border-rose-400/35';
+        guideWinText.textContent = fl.guide.hazardNote;
+        guideStarsList.innerHTML = [
+          `<div class="flex items-center gap-2"><span class="text-rose-400">&#9829;</span><span><strong>Nyawa Saat Ini (${game.state.lives}):</strong> Sisa nyawa dibawa ke floor berikutnya; nyawa acak bisa melebihi 3.</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-teal-300">&#9650;</span><span><strong>Bantuan Gua:</strong> Manfaatkan platform batu bergerak dan arus udara naik.</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9888;</span><span><strong>Objektif:</strong> Capai Gerbang Keluar di ujung floor (tanpa sistem skor).</span></div>`
+        ].join('');
+
+        btnStartMic.textContent = audioEngine.state.micActive ? `Masuk Floor ${game.state.caveFloorIndex + 1}` : 'Mulai & Aktifkan Mikrofon';
+        btnStartStage.textContent = 'Pilih Floor Lain';
+      } else if (game.state.playType === 'adventure') {
         overlayBadge.textContent = 'Mode Adventure • Malam Hari';
         overlayTitle.textContent = 'Rimba Malam Tanpa Batas';
         overlayDesc.textContent = 'Jelajahi hutan malam seluas mungkin tanpa bahaya sinar matahari dan tanpa objektif. Bersiul normal untuk meluncur, bersiul tinggi untuk melayang, dan tekan A/D untuk berbalik arah.';
@@ -355,6 +421,21 @@ let toastTimer = null;
       overlayDesc.innerHTML = `Selamat! Kamu menuntaskan seluruh 6 level Survival dengan skor <strong>${meta.finalScore}</strong>.`;
       btnStartMic.textContent = 'Ulang Level Ini';
       btnStartStage.textContent = 'Kembali ke Lobby';
+    } else if (type === 'cave_complete' && meta) {
+      const flNum = meta.floorIndex + 1;
+      overlayBadge.textContent = meta.hasNextFloor ? `Floor ${flNum} Selesai` : 'Seluruh Floor Cave Selesai!';
+      overlayTitle.textContent = meta.hasNextFloor ? 'Gerbang Gua Tercapai!' : 'Penakluk Kedalaman Gua!';
+      overlayDesc.textContent = meta.hasNextFloor
+        ? `Kamu berhasil menembus Floor ${flNum} dengan sisa ${meta.livesLeft} nyawa. Floor ${flNum + 1} kini terbuka.`
+        : `Luar biasa! Kamu berhasil melewati seluruh 6 Floor Mode Cave dengan sisa ${meta.livesLeft} nyawa.`;
+      btnStartMic.textContent = meta.hasNextFloor ? `Lanjut Floor ${flNum + 1} (♥${meta.livesLeft})` : 'Main Ulang dari Floor 1';
+      btnStartStage.textContent = 'Pilih Floor Lain';
+    } else if (type === 'cave_gameover' && meta) {
+      overlayBadge.textContent = `Floor ${meta.floorIdx + 1} • Nyawa Habis`;
+      overlayTitle.textContent = 'Terjebak di Dalam Gua';
+      overlayDesc.textContent = 'Nyawamu habis! Progres Mode Cave direset kembali ke Floor 1 dengan 3 nyawa awal.';
+      btnStartMic.textContent = 'Ulang dari Floor 1';
+      btnStartStage.textContent = 'Kembali ke Lobby';
     }
   }
 
@@ -411,6 +492,7 @@ let toastTimer = null;
           audioEngine.ensureSfxCtx();
           audioEngine.sfxEnter();
           survivalModal.classList.add('hidden');
+    caveModal.classList.add('hidden');
           lobbyScreen.classList.add('hidden');
           inGameHud.classList.remove('hidden');
           game.loadSurvivalLevel(idx);
@@ -419,13 +501,67 @@ let toastTimer = null;
       }
       levelCardsGrid.appendChild(card);
     });
+
+    // Render 6 Floor Mode Cave (Tanpa skor & tanpa bintang)
+    let clearedFloors = 0;
+    progress.caveFloors.forEach(fl => { if (fl.cleared) clearedFloors++; });
+    caveProgressReadout.textContent = `${clearedFloors} / ${CAVE_FLOORS.length} Selesai`;
+
+    caveFloorsGrid.innerHTML = '';
+    CAVE_FLOORS.forEach((fl, idx) => {
+      const data = progress.caveFloors[idx];
+      const unlocked = data.unlocked;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.disabled = !unlocked;
+      card.className = unlocked
+        ? 'text-left rounded-2xl p-5 sm:p-6 border border-white/15 bg-white/5 hover:bg-white/10 hover:border-rose-400/60 transition flex flex-col justify-between gap-4 cursor-pointer shadow-lg'
+        : 'text-left rounded-2xl p-5 sm:p-6 border border-white/10 bg-slate-900/50 opacity-50 cursor-not-allowed flex flex-col justify-between gap-4';
+
+      const statusBadge = data.cleared
+        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/35">Selesai</span>'
+        : (unlocked
+          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-400/20 text-rose-200 border border-rose-400/35">Terbuka</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/5 text-slate-400 border border-white/10">&#128274; Terkunci</span>');
+
+      card.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider ${unlocked ? 'text-rose-200' : 'text-slate-500'}">Floor ${idx + 1}</span>
+            ${statusBadge}
+          </div>
+          <div class="text-lg sm:text-xl font-extrabold text-white">${fl.shortName}</div>
+        </div>
+        <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs sm:text-sm text-slate-300">
+          <span>&#9829; ${caveRunActive ? `Sisa ${game.state.lives} Nyawa` : '3 Nyawa Awal'}</span>
+          <span class="text-rose-300 font-semibold">${unlocked ? 'Masuk &rsaquo;' : 'Terkunci'}</span>
+        </div>
+      `;
+
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          audioEngine.ensureSfxCtx();
+          audioEngine.sfxEnter();
+          caveModal.classList.add('hidden');
+          lobbyScreen.classList.add('hidden');
+          inGameHud.classList.remove('hidden');
+          const startLives = caveRunActive ? Math.max(1, game.state.lives) : 3;
+          caveRunActive = true;
+          game.loadCaveFloor(idx, startLives);
+          showOverlay('level_guide');
+        });
+      }
+      caveFloorsGrid.appendChild(card);
+    });
   }
 
   function openLobby() {
+    resetCaveProgress();
     hideOverlay();
     hideToast();
     settingsModal.classList.add('hidden');
     survivalModal.classList.add('hidden');
+    caveModal.classList.add('hidden');
     homeScreen.classList.add('hidden');
     loadingScreen.classList.add('hidden');
     inGameHud.classList.add('hidden');
@@ -538,6 +674,7 @@ let toastTimer = null;
 
   btnCloseSurvival.addEventListener('click', () => {
     survivalModal.classList.add('hidden');
+    caveModal.classList.add('hidden');
     lobbyScreen.classList.remove('hidden');
   });
 
@@ -546,13 +683,30 @@ let toastTimer = null;
     audioEngine.initAmbience();
     audioEngine.sfxEnter();
     survivalModal.classList.add('hidden');
+    caveModal.classList.add('hidden');
     lobbyScreen.classList.add('hidden');
     inGameHud.classList.remove('hidden');
     game.loadAdventureWorld();
     showOverlay('level_guide');
   });
 
-  btnModeSoon1.addEventListener('click', () => showToast('Mode Baru akan hadir di pembaruan berikutnya!'));
+  btnModeCave.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
+    audioEngine.sfxEnter();
+    resetCaveProgress();
+    renderLobbyAndLevels();
+    lobbyScreen.classList.add('hidden');
+    caveModal.classList.remove('hidden');
+  });
+
+  btnCloseCave.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.sfxEnter();
+    resetCaveProgress();
+    caveModal.classList.add('hidden');
+    lobbyScreen.classList.remove('hidden');
+  });
   btnModeSoon2.addEventListener('click', () => showToast('Tantangan Ekstra akan segera dibuka!'));
 
   btnAskReset.addEventListener('click', () => {
@@ -568,6 +722,7 @@ let toastTimer = null;
   btnConfirmReset.addEventListener('click', () => {
     const fresh = createDefaultProgress();
     progress.levels = fresh.levels;
+    progress.caveFloors = fresh.caveFloors;
     saveProgress(progress);
     resetConfirmBox.classList.add('hidden');
     resetConfirmBox.classList.remove('flex');
@@ -602,6 +757,23 @@ let toastTimer = null;
       game.loadSurvivalLevel(game.state.levelIdx);
       game.state.mode = 'playing';
       hideOverlay();
+    } else if (game.state.mode === 'cave_complete') {
+      if (game.state.caveFloorIndex + 1 < CAVE_FLOORS.length) {
+        const carriedLives = Math.max(1, game.state.lives);
+        game.loadCaveFloor(game.state.caveFloorIndex + 1, carriedLives);
+        showOverlay('level_guide');
+      } else {
+        resetCaveProgress();
+        caveRunActive = true;
+        game.loadCaveFloor(0, 3);
+        showOverlay('level_guide');
+      }
+    } else if (game.state.mode === 'cave_gameover') {
+      resetCaveProgress();
+      caveRunActive = true;
+      game.loadCaveFloor(0, 3);
+      game.state.mode = 'playing';
+      hideOverlay();
     }
   });
 
@@ -614,6 +786,13 @@ let toastTimer = null;
       game.state.mode = 'level_select';
       renderLobbyAndLevels();
       survivalModal.classList.remove('hidden');
+    } else if (game.state.playType === 'cave' && (game.state.mode === 'level_guide' || game.state.mode === 'cave_complete')) {
+      hideOverlay();
+      inGameHud.classList.add('hidden');
+      game.loadSurvivalLevel(0);
+      game.state.mode = 'level_select';
+      renderLobbyAndLevels();
+      caveModal.classList.remove('hidden');
     } else {
       openLobby();
     }
@@ -639,6 +818,7 @@ let toastTimer = null;
     settingsModal.classList.add('hidden');
     audioEngine.ensureSfxCtx();
     if (game.state.playType === 'adventure') game.loadAdventureWorld();
+    else if (game.state.playType === 'cave') { resetCaveProgress(); caveRunActive = true; game.loadCaveFloor(0, 3); }
     else game.loadSurvivalLevel(game.state.levelIdx);
     game.state.mode = 'playing';
   });
@@ -656,6 +836,7 @@ let toastTimer = null;
     syncAudioSettingsUI();
     audioEngine.sfxEnter();
   });
+
 
   window.addEventListener('keydown', (e) => {
     if (game.state.mode === 'home' && (e.code === 'Space' || e.code === 'Enter')) {

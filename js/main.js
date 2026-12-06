@@ -25,10 +25,6 @@ function boot() {
   const hudScore = document.getElementById('hudScore');
   const hudOrbsProgress = document.getElementById('hudOrbsProgress');
   const hudTimer = document.getElementById('hudTimer');
-  const shadowDot = document.getElementById('shadowDot');
-  const shadowStatusText = document.getElementById('shadowStatusText');
-  const whistleLivePill = document.getElementById('whistleLivePill');
-  const whistleLiveText = document.getElementById('whistleLiveText');
   const levelNameFooter = document.getElementById('levelNameFooter');
 
   const homeScreen = document.getElementById('homeScreen');
@@ -48,7 +44,6 @@ function boot() {
   const caveProgressReadout = document.getElementById('caveProgressReadout');
   const btnModeSoon2 = document.getElementById('btnModeSoon2');
   const levelCardsGrid = document.getElementById('levelCardsGrid');
-  const totalStarsReadout = document.getElementById('totalStarsReadout');
   const survivalStarsReadout = document.getElementById('survivalStarsReadout');
   const btnAskReset = document.getElementById('btnAskReset');
   const resetConfirmBox = document.getElementById('resetConfirmBox');
@@ -61,6 +56,8 @@ function boot() {
   const overlayDesc = document.getElementById('overlayDesc');
   const levelGuideDetails = document.getElementById('levelGuideDetails');
   const guideZoneTag = document.getElementById('guideZoneTag');
+  const guideBox1Title = document.getElementById('guideBox1Title');
+  const guideBox2Title = document.getElementById('guideBox2Title');
   const guideWinText = document.getElementById('guideWinText');
   const guideStarsList = document.getElementById('guideStarsList');
   const starResultBlock = document.getElementById('starResultBlock');
@@ -153,7 +150,8 @@ function boot() {
     caveRunActive = false;
     progress.caveFloors = CAVE_FLOORS.map((_, i) => ({
       unlocked: i === 0,
-      cleared: false
+      cleared: false,
+      everCleared: Boolean(progress.caveFloors[i] && progress.caveFloors[i].everCleared)
     }));
     game.state.lives = 3;
     game.state.caveFloorIndex = 0;
@@ -178,19 +176,9 @@ function boot() {
       } else {
         micDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
         micLabel.textContent = 'Mic Mati';
-        whistleLivePill.classList.add('hidden');
       }
     },
     onWhistleZoneChange(zone) {
-      if (zone === 'glide') {
-        whistleLivePill.classList.remove('hidden');
-        whistleLiveText.textContent = 'Meluncur';
-      } else if (zone === 'lift') {
-        whistleLivePill.classList.remove('hidden');
-        whistleLiveText.textContent = 'Melayang';
-      } else {
-        whistleLivePill.classList.add('hidden');
-      }
 
       if (game && game.state.mode === 'level_guide') {
         if (zone === 'glide') {
@@ -261,24 +249,7 @@ function boot() {
           hudEnergyBar.className = 'h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-100 rounded-full';
         }
       },
-      onShadowStatus(source) {
-        if (source === 'gua') {
-          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
-          shadowStatusText.textContent = 'Gua Gelap • Hati-hati Jebakan';
-        } else if (source === 'malam') {
-          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-300';
-          shadowStatusText.textContent = 'Rimba Malam • Tanpa Batas';
-        } else if (source === 'none') {
-          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-          shadowStatusText.textContent = 'Terkena Sinar Matahari';
-        } else if (source === 'awan') {
-          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
-          shadowStatusText.textContent = 'Teduh: Bayangan Awan';
-        } else {
-          shadowDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-          shadowStatusText.textContent = 'Teduh: Bayangan Pohon';
-        }
-      },
+      onShadowStatus() {},
       onTimerUpdate(formatted) {
         hudTimer.textContent = formatted;
       },
@@ -340,49 +311,62 @@ function boot() {
     gameOverlay.classList.remove('hidden');
     starResultBlock.classList.add('hidden');
     levelGuideDetails.classList.add('hidden');
+    overlayDesc.classList.remove('hidden');
     whistleTestBox.classList.toggle('hidden', type !== 'level_guide');
 
     if (type === 'level_guide') {
+      overlayDesc.classList.remove('hidden');
       if (game.state.playType === 'cave') {
         const fl = CAVE_FLOORS[game.state.caveFloorIndex];
-        overlayBadge.textContent = `Mode Cave • Floor ${game.state.caveFloorIndex + 1} / ${CAVE_FLOORS.length}`;
+        overlayBadge.textContent = 'Mode Cave • Floor 1';
         overlayTitle.textContent = fl.shortName;
-        overlayDesc.textContent = fl.guide.winCondition;
+        overlayDesc.classList.add('hidden');
         levelGuideDetails.classList.remove('hidden');
 
-        guideZoneTag.textContent = fl.guide.zoneLabel;
+        guideZoneTag.textContent = 'Gua Gelap • Mulai dari Floor 1 hingga Floor 6';
         guideZoneTag.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-200 border border-rose-400/35';
-        guideWinText.textContent = fl.guide.hazardNote;
+
+        guideBox1Title.textContent = 'Cara Bermain';
+        guideBox1Title.className = 'text-[11px] font-bold uppercase tracking-wider text-sky-300 mb-1';
+        guideWinText.textContent = 'Siul normal untuk meluncur, siul nada tinggi untuk melayang, dan gunakan A/D atau < > untuk berbalik arah. Manfaatkan platform batu bergerak serta arus udara naik.';
+
+        guideBox2Title.textContent = 'Tujuan & Aturan Cave';
+        guideBox2Title.className = 'text-[11px] font-bold uppercase tracking-wider text-rose-300 mb-1.5';
         guideStarsList.innerHTML = [
-          `<div class="flex items-center gap-2"><span class="text-rose-400">&#9829;</span><span><strong>Nyawa Saat Ini (${game.state.lives}):</strong> Sisa nyawa dibawa ke floor berikutnya; nyawa acak bisa melebihi 3.</span></div>`,
-          `<div class="flex items-center gap-2"><span class="text-teal-300">&#9650;</span><span><strong>Bantuan Gua:</strong> Manfaatkan platform batu bergerak dan arus udara naik.</span></div>`,
-          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9888;</span><span><strong>Objektif:</strong> Capai Gerbang Keluar di ujung floor (tanpa sistem skor).</span></div>`
+          `<div class="flex items-center gap-2"><span class="text-emerald-300">&#9679;</span><span>Capai <strong>Gerbang Keluar</strong> di ujung setiap floor untuk menembus Floor 1&ndash;6.</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-rose-400">&#9829;</span><span>Mulai dengan <strong>3 nyawa</strong>; sisa nyawa terbawa ke floor berikutnya dan nyawa acak bisa melebihi 3.</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9888;</span><span>Hindari jurang, kelelawar, stalaktit jatuh, dan kristal berduri.</span></div>`
         ].join('');
 
-        btnStartMic.textContent = audioEngine.state.micActive ? `Masuk Floor ${game.state.caveFloorIndex + 1}` : 'Mulai & Aktifkan Mikrofon';
-        btnStartStage.textContent = 'Pilih Floor Lain';
+        btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Floor 1' : 'Mulai & Aktifkan Mikrofon';
+        btnStartStage.textContent = 'Kembali';
       } else if (game.state.playType === 'adventure') {
-        overlayBadge.textContent = 'Mode Adventure • Malam Hari';
-        overlayTitle.textContent = 'Rimba Malam Tanpa Batas';
-        overlayDesc.textContent = 'Jelajahi hutan malam seluas mungkin tanpa bahaya sinar matahari dan tanpa objektif. Bersiul normal untuk meluncur, bersiul tinggi untuk melayang, dan tekan A/D untuk berbalik arah.';
-        btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Jelajah Malam' : 'Mulai & Aktifkan Mikrofon';
+        overlayBadge.textContent = 'Mode Adventure';
+        overlayTitle.textContent = 'Rimba Malam';
+        overlayDesc.textContent = 'Di mode ini kamu bebas menjelajah hutan malam tanpa batas, tanpa sinar matahari, dan tanpa objektif.';
+        btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Jelajah' : 'Mulai & Aktifkan Mikrofon';
         btnStartStage.textContent = 'Kembali ke Lobby';
       } else {
         const lv = LEVELS[game.state.levelIdx];
         const isNoon = lv.timeOfDay === 'noon';
         overlayBadge.textContent = `Level ${game.state.levelIdx + 1} • Zona ${lv.zoneLabel}`;
         overlayTitle.textContent = lv.shortName;
-        overlayDesc.textContent = lv.guideTip;
+        overlayDesc.classList.add('hidden');
         levelGuideDetails.classList.remove('hidden');
 
         guideZoneTag.textContent = isNoon
-          ? 'Matahari Siang Terik — Energi Bayangan Berkurang Lebih Cepat'
-          : 'Fajar Pagi Berkabut — Energi Bayangan Berkurang Lebih Lambat';
+          ? 'Zona Siang — Energi Bayangan Berkurang Lebih Cepat'
+          : 'Zona Pagi — Energi Bayangan Berkurang Lebih Lambat';
         guideZoneTag.className = isNoon
           ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-200 border border-amber-400/35'
           : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-200 border border-emerald-400/35';
 
-        guideWinText.textContent = 'Capai Portal Hutan di ujung kanan sebelum energi bayangan habis (A/D arah pandang, siul normal meluncur, siul tinggi melayang).';
+        guideBox1Title.textContent = 'Kontrol & Tujuan';
+        guideBox1Title.className = 'text-[11px] font-bold uppercase tracking-wider text-sky-300 mb-1';
+        guideWinText.textContent = 'Siul normal untuk meluncur, siul nada tinggi untuk melayang, A/D atau < > untuk arah. Capai Portal Hutan sebelum energi bayangan habis.';
+
+        guideBox2Title.textContent = 'Target 3 Bintang';
+        guideBox2Title.className = 'text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1.5';
         guideStarsList.innerHTML = [
           `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span><strong>Bintang 1:</strong> Capai Portal Hutan</span></div>`,
           `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span><strong>Bintang 2:</strong> Kumpulkan semua <strong>${lv.orbs.length} Gema</strong></span></div>`,
@@ -429,7 +413,7 @@ function boot() {
         ? `Kamu berhasil menembus Floor ${flNum} dengan sisa ${meta.livesLeft} nyawa. Floor ${flNum + 1} kini terbuka.`
         : `Luar biasa! Kamu berhasil melewati seluruh 6 Floor Mode Cave dengan sisa ${meta.livesLeft} nyawa.`;
       btnStartMic.textContent = meta.hasNextFloor ? `Lanjut Floor ${flNum + 1} (♥${meta.livesLeft})` : 'Main Ulang dari Floor 1';
-      btnStartStage.textContent = 'Pilih Floor Lain';
+      btnStartStage.textContent = 'Kembali ke Lobby';
     } else if (type === 'cave_gameover' && meta) {
       overlayBadge.textContent = `Floor ${meta.floorIdx + 1} • Nyawa Habis`;
       overlayTitle.textContent = 'Terjebak di Dalam Gua';
@@ -447,7 +431,6 @@ function boot() {
     let totalStars = 0;
     progress.levels.forEach(lv => { totalStars += lv.stars; });
     const starsStr = `${totalStars} / ${LEVELS.length * 3}`;
-    totalStarsReadout.textContent = starsStr;
     survivalStarsReadout.textContent = starsStr;
 
     levelCardsGrid.innerHTML = '';
@@ -502,52 +485,49 @@ function boot() {
       levelCardsGrid.appendChild(card);
     });
 
-    // Render 6 Floor Mode Cave (Tanpa skor & tanpa bintang)
-    let clearedFloors = 0;
-    progress.caveFloors.forEach(fl => { if (fl.cleared) clearedFloors++; });
-    caveProgressReadout.textContent = `${clearedFloors} / ${CAVE_FLOORS.length} Selesai`;
+    // Render 6 Floor Mode Cave: hanya Floor 1 yang dapat dipilih (Floor 2-6 terkunci), tampilkan status pernah diselesaikan saja
+    let everClearedCount = 0;
+    progress.caveFloors.forEach(fl => { if (fl.everCleared) everClearedCount++; });
+    caveProgressReadout.textContent = `${everClearedCount} / ${CAVE_FLOORS.length} Selesai`;
 
     caveFloorsGrid.innerHTML = '';
     CAVE_FLOORS.forEach((fl, idx) => {
       const data = progress.caveFloors[idx];
-      const unlocked = data.unlocked;
+      const canStart = idx === 0;
       const card = document.createElement('button');
       card.type = 'button';
-      card.disabled = !unlocked;
-      card.className = unlocked
+      card.disabled = !canStart;
+      card.className = canStart
         ? 'text-left rounded-2xl p-5 sm:p-6 border border-white/15 bg-white/5 hover:bg-white/10 hover:border-rose-400/60 transition flex flex-col justify-between gap-4 cursor-pointer shadow-lg'
-        : 'text-left rounded-2xl p-5 sm:p-6 border border-white/10 bg-slate-900/50 opacity-50 cursor-not-allowed flex flex-col justify-between gap-4';
+        : 'text-left rounded-2xl p-5 sm:p-6 border border-white/10 bg-slate-900/50 opacity-55 cursor-not-allowed flex flex-col justify-between gap-4';
 
-      const statusBadge = data.cleared
-        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/35">Selesai</span>'
-        : (unlocked
-          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-400/20 text-rose-200 border border-rose-400/35">Terbuka</span>'
-          : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/5 text-slate-400 border border-white/10">&#128274; Terkunci</span>');
+      const clearedBadge = data.everCleared
+        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/35">&#10003; Pernah Selesai</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/5 text-slate-400 border border-white/10">Belum Selesai</span>';
 
       card.innerHTML = `
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider ${unlocked ? 'text-rose-200' : 'text-slate-500'}">Floor ${idx + 1}</span>
-            ${statusBadge}
+            <span class="text-xs font-bold uppercase tracking-wider ${canStart ? 'text-rose-200' : 'text-slate-400'}">Floor ${idx + 1} ${canStart ? '' : '&#128274;'}</span>
+            ${clearedBadge}
           </div>
           <div class="text-lg sm:text-xl font-extrabold text-white">${fl.shortName}</div>
         </div>
-        <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs sm:text-sm text-slate-300">
-          <span>&#9829; ${caveRunActive ? `Sisa ${game.state.lives} Nyawa` : '3 Nyawa Awal'}</span>
-          <span class="text-rose-300 font-semibold">${unlocked ? 'Masuk &rsaquo;' : 'Terkunci'}</span>
+        <div class="pt-3 border-t border-white/10 flex items-center justify-end text-xs sm:text-sm">
+          <span class="${canStart ? 'text-rose-300 font-semibold' : 'text-slate-500'}">${canStart ? 'Mulai &rsaquo;' : 'Terkunci'}</span>
         </div>
       `;
 
-      if (unlocked) {
+      if (canStart) {
         card.addEventListener('click', () => {
           audioEngine.ensureSfxCtx();
           audioEngine.sfxEnter();
           caveModal.classList.add('hidden');
           lobbyScreen.classList.add('hidden');
           inGameHud.classList.remove('hidden');
-          const startLives = caveRunActive ? Math.max(1, game.state.lives) : 3;
+          resetCaveProgress();
           caveRunActive = true;
-          game.loadCaveFloor(idx, startLives);
+          game.loadCaveFloor(0, 3);
           showOverlay('level_guide');
         });
       }
@@ -568,7 +548,7 @@ function boot() {
     resetConfirmBox.classList.add('hidden');
     resetConfirmBox.classList.remove('flex');
     btnAskReset.classList.remove('hidden');
-    game.loadSurvivalLevel(0);
+    // Pertahankan background & backsound dari level/mode yang baru saja dimainkan
     game.state.mode = 'level_select';
     renderLobbyAndLevels();
     lobbyScreen.classList.remove('hidden');
@@ -761,12 +741,14 @@ function boot() {
       if (game.state.caveFloorIndex + 1 < CAVE_FLOORS.length) {
         const carriedLives = Math.max(1, game.state.lives);
         game.loadCaveFloor(game.state.caveFloorIndex + 1, carriedLives);
-        showOverlay('level_guide');
+        game.state.mode = 'playing';
+        hideOverlay();
       } else {
         resetCaveProgress();
         caveRunActive = true;
         game.loadCaveFloor(0, 3);
-        showOverlay('level_guide');
+        game.state.mode = 'playing';
+        hideOverlay();
       }
     } else if (game.state.mode === 'cave_gameover') {
       resetCaveProgress();
@@ -782,14 +764,13 @@ function boot() {
     if (game.state.mode === 'level_guide' && game.state.playType === 'survival') {
       hideOverlay();
       inGameHud.classList.add('hidden');
-      game.loadSurvivalLevel(0);
       game.state.mode = 'level_select';
       renderLobbyAndLevels();
       survivalModal.classList.remove('hidden');
-    } else if (game.state.playType === 'cave' && (game.state.mode === 'level_guide' || game.state.mode === 'cave_complete')) {
+    } else if (game.state.playType === 'cave' && game.state.mode === 'level_guide') {
       hideOverlay();
       inGameHud.classList.add('hidden');
-      game.loadSurvivalLevel(0);
+      resetCaveProgress();
       game.state.mode = 'level_select';
       renderLobbyAndLevels();
       caveModal.classList.remove('hidden');

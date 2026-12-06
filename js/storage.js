@@ -14,7 +14,8 @@ export function createDefaultProgress() {
     })),
     caveFloors: CAVE_FLOORS.map((_, i) => ({
       unlocked: i === 0,
-      cleared: false
+      cleared: false,
+      everCleared: false
     })),
     settings: {
       master: 1.0,
@@ -38,8 +39,15 @@ export function loadProgress() {
     });
     mergedLevels[0].unlocked = true;
 
-    // Mode Cave selalu direset setiap sesi/keluar mode
-    const mergedCave = def.caveFloors;
+    // Mode Cave selalu mulai dari Floor 1, tetapi menyimpan status apakah floor pernah diselesaikan
+    const mergedCave = def.caveFloors.map((base, idx) => {
+      const saved = Array.isArray(parsed.caveFloors) ? parsed.caveFloors[idx] : null;
+      return {
+        unlocked: idx === 0,
+        cleared: false,
+        everCleared: Boolean(saved && (saved.everCleared || saved.cleared))
+      };
+    });
 
     return {
       levels: mergedLevels,

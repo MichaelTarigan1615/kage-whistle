@@ -705,7 +705,7 @@ function renderCaveWorld(ctx, canvas, state, cam, activeWhistleZone) {
 
   // 10. Stalaktit Jatuh (Perangkap Bergerak)
   for (const st of state.stalactites) {
-    if (st.status === 'cooldown') continue;
+    if (st.status === 'cooldown' || st.status === 'done') continue;
     if (st.x + st.w < viewLeft || st.x > viewRight) continue;
     ctx.save();
     const shakeX = st.status === 'shake' ? Math.sin(state.time * 68) * 3.5 : 0;

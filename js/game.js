@@ -290,6 +290,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
   function handleCaveFloorComplete() {
     const idx = state.caveFloorIndex;
     progress.caveFloors[idx].cleared = true;
+    progress.caveFloors[idx].everCleared = true;
     if (idx + 1 < CAVE_FLOORS.length) {
       progress.caveFloors[idx + 1].unlocked = true;
     }
@@ -377,7 +378,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
 
     // Backsound aktif di Homescreen, Lobby, Guide, dan Playing (hening hanya saat Paused)
     const soundActive = state.mode !== 'paused';
-    const soundTheme = (state.mode === 'home' || state.mode === 'loading' || state.mode === 'level_select')
+    const soundTheme = (state.mode === 'home' || state.mode === 'loading')
       ? 'morning'
       : cfg.timeOfDay;
     audioEngine.updateAmbience(soundActive, soundTheme);
@@ -414,9 +415,13 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
 
     // Smooth Horizontal Camera Follow
     if (isEndless) {
-      const lookAhead = state.player.facing * Math.min(95, cam.viewW * 0.16);
-      const target = state.player.x + lookAhead - cam.viewW * 0.45;
-      cam.x += (target - cam.x) * Math.min(1, dt * 6.5);
+      if (state.mode === 'level_select') {
+        cam.x += 26 * dt;
+      } else {
+        const lookAhead = state.player.facing * Math.min(95, cam.viewW * 0.16);
+        const target = state.player.x + lookAhead - cam.viewW * 0.45;
+        cam.x += (target - cam.x) * Math.min(1, dt * 6.5);
+      }
       syncEndlessChunks();
     } else {
       const maxCamX = Math.max(0, state.worldW - cam.viewW);
@@ -482,14 +487,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
           st.curY += st.dropSpeed * dt;
           if (st.curY + st.h >= GROUND_Y + 20) {
             spawnParticles(st.x + st.w * 0.5, GROUND_Y - 4, '#94a3b8', 8);
-            st.status = 'cooldown';
-            st.timer = st.respawnDelay;
-          }
-        } else if (st.status === 'cooldown') {
-          st.timer -= dt;
-          if (st.timer <= 0) {
-            st.curY = st.y;
-            st.status = 'idle';
+            st.status = 'done';
           }
         }
       }

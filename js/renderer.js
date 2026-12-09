@@ -10,6 +10,10 @@ export function renderWorld(ctx, canvas, state, cam, activeWhistleZone) {
     renderCaveWorld(ctx, canvas, state, cam, activeWhistleZone);
     return;
   }
+  if (cfg.isValley) {
+    renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone);
+    return;
+  }
   const isNight = Boolean(cfg.isNight);
   const isMorning = cfg.timeOfDay === 'morning';
   const isNoon = cfg.timeOfDay === 'noon';
@@ -879,5 +883,498 @@ function renderCaveWorld(ctx, canvas, state, cam, activeWhistleZone) {
   vig.addColorStop(1, 'rgba(2, 4, 10, 0.58)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+// ============================================================================
+// MODE VALLEY RENDERER (v5.0) — Dasar Jurang -> Permukaan -> Tebing -> Langit Bersalju
+// ============================================================================
+function lerpNum(a, b, t) {
+  return a + (b - a) * Math.max(0, Math.min(1, t));
+}
+
+function lerpColor(c1, c2, t) {
+  const k = Math.max(0, Math.min(1, t));
+  const r = Math.round(c1[0] + (c2[0] - c1[0]) * k);
+  const g = Math.round(c1[1] + (c2[1] - c1[1]) * k);
+  const b = Math.round(c1[2] + (c2[2] - c1[2]) * k);
+  return `rgb(${r},${g},${b})`;
+}
+
+function sampleValleySky(meters) {
+  // Stops: 0m Dasar Jurang, 140m Permukaan Lembah, 320m Tebing Salju, 520m Langit Bersalju, 780m Langit Aurora
+  const stops = [
+    { m: 0,   top: [9, 17, 32],   mid: [18, 33, 56],   bot: [31, 56, 86] },
+    { m: 140, top: [22, 49, 82],  mid: [52, 95, 138],  bot: [118, 165, 204] },
+    { m: 320, top: [20, 56, 98],  mid: [62, 118, 168], bot: [152, 204, 236] },
+    { m: 520, top: [13, 35, 74],  mid: [38, 92, 150],  bot: [128, 192, 238] },
+    { m: 780, top: [6, 14, 34],   mid: [14, 38, 76],   bot: [42, 92, 142] }
+  ];
+  let a = stops[0], b = stops[stops.length - 1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (meters >= stops[i].m && meters <= stops[i + 1].m) {
+      a = stops[i];
+      b = stops[i + 1];
+      break;
+    }
+  }
+  const span = Math.max(1, b.m - a.m);
+  const t = meters >= b.m ? 1 : (meters - a.m) / span;
+  return {
+    top: lerpColor(a.top, b.top, t),
+    mid: lerpColor(a.mid, b.mid, t),
+    bot: lerpColor(a.bot, b.bot, t)
+  };
+}
+
+function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const viewW = cam.viewW;
+  const viewH = cam.viewH;
+  const camY = state.valleyCamY || 0;
+  const mPerPx = state.worldConfig.metersPerPx || (1 / 12);
+  const camMeters = Math.max(0, (-camY) * mPerPx);
+  const laneW = state.valleyLaneW || 540;
+  const laneLeft = typeof state.valleyLaneLeft === 'number' ? state.valleyLaneLeft : Math.max(0, (viewW - laneW) * 0.5);
+  const laneRight = laneLeft + laneW;
+  const hasSideWings = viewW > laneW + 10;
+
+  ctx.save();
+  ctx.clearRect(0, 0, w, h);
+
+  // 1. Dynamic Altitude Sky Gradient (screen-space fill)
+  const sky = sampleValleySky(camMeters);
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+  skyGrad.addColorStop(0, sky.top);
+  skyGrad.addColorStop(0.55, sky.mid);
+  skyGrad.addColorStop(1, sky.bot);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. High-altitude Stars & Aurora (480m+)
+  if (camMeters > 420) {
+    const starAlpha = Math.min(1, (camMeters - 420) / 200);
+    for (let i = 0; i < 42; i++) {
+      const sx = ((Math.sin(i * 127.1) * 43758.5453) % 1 + 1) % 1 * w;
+      const sy = ((Math.sin(i * 311.7) * 43758.5453) % 1 + 1) % 1 * h * 0.72;
+      const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(state.time * 2.4 + i));
+      ctx.fillStyle = `rgba(224, 242, 254, ${starAlpha * tw * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.2 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (camMeters > 560) {
+    const aurAlpha = Math.min(0.42, ((camMeters - 560) / 240) * 0.42);
+    const aurGrad = ctx.createLinearGradient(0, h * 0.04, w, h * 0.36);
+    aurGrad.addColorStop(0, `rgba(52, 211, 153, ${aurAlpha})`);
+    aurGrad.addColorStop(0.5, `rgba(56, 189, 248, ${aurAlpha * 0.9})`);
+    aurGrad.addColorStop(1, `rgba(129, 140, 248, ${aurAlpha * 0.7})`);
+    ctx.fillStyle = aurGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.16);
+    for (let x = 0; x <= w; x += 60) {
+      const y = h * 0.14 + Math.sin(x * 0.004 + state.time * 0.6) * (h * 0.055);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(w, h * 0.34);
+    for (let x = w; x >= 0; x -= 60) {
+      const y = h * 0.28 + Math.cos(x * 0.0035 - state.time * 0.45) * (h * 0.045);
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Enter World Coordinate Space (vertical camera: y shifted by -camY)
+  ctx.translate(0, cam.offsetY);
+  ctx.scale(cam.scale, cam.scale);
+  ctx.translate(0, -camY);
+
+  const visTop = camY - 120;
+  const visBot = camY + WORLD_H + 140;
+
+  // 3. Background Zone Parallax Layers
+  // 3A. Permukaan Lembah (100m - 320m): distant snowy valley ridges & snow-capped pines
+  const valleyAlpha = camMeters < 70
+    ? 0
+    : (camMeters < 140 ? (camMeters - 70) / 70 : (camMeters < 320 ? 1 : Math.max(0, 1 - (camMeters - 320) / 110)));
+  if (valleyAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = valleyAlpha;
+    const baseY = camY + WORLD_H - 90 + (camMeters - 150) * 1.4;
+    // Far snowy mountain ridge
+    ctx.fillStyle = 'rgba(30, 58, 92, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(-40, camY + WORLD_H + 160);
+    for (let x = -40; x <= viewW + 80; x += 90) {
+      const peak = 180 + Math.sin(x * 0.006 + 0.8) * 65 + Math.cos(x * 0.015) * 28;
+      ctx.lineTo(x, baseY - peak);
+    }
+    ctx.lineTo(viewW + 80, camY + WORLD_H + 160);
+    ctx.closePath();
+    ctx.fill();
+
+    // Snow-capped pines silhouette
+    ctx.fillStyle = 'rgba(19, 41, 66, 0.72)';
+    for (let x = 20; x < viewW + 40; x += 68) {
+      const treeH = 74 + (Math.abs(Math.sin(x * 0.13)) * 52);
+      const ty = baseY + 35;
+      ctx.beginPath();
+      ctx.moveTo(x, ty - treeH);
+      ctx.lineTo(x - 24, ty);
+      ctx.lineTo(x + 24, ty);
+      ctx.closePath();
+      ctx.fill();
+      // Snow cap on pine tip
+      ctx.fillStyle = 'rgba(226, 242, 255, 0.58)';
+      ctx.beginPath();
+      ctx.moveTo(x, ty - treeH);
+      ctx.lineTo(x - 10, ty - treeH * 0.64);
+      ctx.lineTo(x + 10, ty - treeH * 0.64);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(19, 41, 66, 0.72)';
+    }
+    ctx.restore();
+  }
+
+  // 3B. Tebing Salju (240m - 540m): towering icy cliff walls on left & right parallax
+  const cliffAlpha = camMeters < 220
+    ? 0
+    : (camMeters < 290 ? (camMeters - 220) / 70 : (camMeters < 500 ? 1 : Math.max(0, 1 - (camMeters - 500) / 100)));
+  if (cliffAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = cliffAlpha * 0.85;
+    const cliffW = hasSideWings ? Math.max(60, laneLeft - 8) : Math.min(44, viewW * 0.08);
+    const step = 76;
+    const startY = Math.floor(visTop / step) * step - step;
+    const endY = Math.ceil(visBot / step) * step + step;
+
+    // Left icy cliff
+    ctx.fillStyle = '#1b3554';
+    ctx.beginPath();
+    ctx.moveTo(-20, startY);
+    for (let y = startY; y <= endY; y += step) {
+      const jag = Math.sin(y * 0.017) * 26 + Math.cos(y * 0.031) * 14;
+      ctx.lineTo(cliffW + jag, y);
+    }
+    ctx.lineTo(-20, endY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right icy cliff
+    ctx.beginPath();
+    ctx.moveTo(viewW + 20, startY);
+    for (let y = startY; y <= endY; y += step) {
+      const jag = Math.cos(y * 0.019) * 26 + Math.sin(y * 0.029) * 14;
+      ctx.lineTo(viewW - cliffW - jag, y);
+    }
+    ctx.lineTo(viewW + 20, endY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Frost highlights on cliff ledges
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let y = startY; y <= endY; y += step) {
+      const jag = Math.sin(y * 0.017) * 26 + Math.cos(y * 0.031) * 14;
+      if (y === startY) ctx.moveTo(cliffW + jag, y);
+      else ctx.lineTo(cliffW + jag, y);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    for (let y = startY; y <= endY; y += step) {
+      const jag = Math.cos(y * 0.019) * 26 + Math.sin(y * 0.029) * 14;
+      if (y === startY) ctx.moveTo(viewW - cliffW - jag, y);
+      else ctx.lineTo(viewW - cliffW - jag, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3C. Langit Bersalju (420m+): drifting soft clouds below/around player
+  if (camMeters > 380) {
+    const cloudAlpha = Math.min(0.65, ((camMeters - 380) / 140) * 0.65);
+    ctx.save();
+    ctx.globalAlpha = cloudAlpha;
+    const bandStep = 260;
+    const cStart = Math.floor(visTop / bandStep) * bandStep;
+    const cEnd = Math.ceil(visBot / bandStep) * bandStep;
+    for (let cy = cStart; cy <= cEnd; cy += bandStep) {
+      const seed = Math.abs(Math.floor(cy / bandStep));
+      const cx = ((seed * 317 + state.time * (14 + (seed % 3) * 6)) % (viewW + 280)) - 140;
+      const g = ctx.createRadialGradient(cx, cy, 12, cx, cy, 120);
+      g.addColorStop(0, 'rgba(241, 245, 249, 0.72)');
+      g.addColorStop(0.55, 'rgba(203, 213, 225, 0.32)');
+      g.addColorStop(1, 'rgba(203, 213, 225, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 125, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 3D. Dasar Jurang (0m - 150m): dark steep canyon walls closing in near bottom
+  const chasmAlpha = Math.max(0, 1 - Math.max(0, camMeters - 90) / 80);
+  if (chasmAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = chasmAlpha;
+    const wallW = hasSideWings ? Math.max(60, laneLeft - 6) : Math.min(46, viewW * 0.085);
+    const step = 64;
+    const startY = Math.floor(visTop / step) * step - step;
+    const endY = Math.min(WORLD_H + 120, Math.ceil(visBot / step) * step + step);
+
+    ctx.fillStyle = '#0c1626';
+    ctx.beginPath();
+    ctx.moveTo(-20, startY);
+    for (let y = startY; y <= endY; y += step) {
+      const j = Math.sin(y * 0.023) * 22;
+      ctx.lineTo(wallW + j, y);
+    }
+    ctx.lineTo(-20, endY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(viewW + 20, startY);
+    for (let y = startY; y <= endY; y += step) {
+      const j = Math.cos(y * 0.021) * 22;
+      ctx.lineTo(viewW - wallW - j, y);
+    }
+    ctx.lineTo(viewW + 20, endY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Chasm bottom mist
+    if (visBot >= GROUND_Y - 220) {
+      const mist = ctx.createLinearGradient(0, GROUND_Y - 190, 0, GROUND_Y);
+      mist.addColorStop(0, 'rgba(148, 197, 238, 0)');
+      mist.addColorStop(1, 'rgba(148, 197, 238, 0.24)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, GROUND_Y - 190, viewW, 190);
+    }
+    ctx.restore();
+  }
+
+  // 4. Altitude Zone Marker Lines (120m, 280m, 480m, 700m, 1000m...)
+  const milestones = [
+    { m: 120, label: '120 m • PERMUKAAN LEMBAH' },
+    { m: 280, label: '280 m • TEBING SALJU' },
+    { m: 480, label: '480 m • LANGIT BERSALJU' },
+    { m: 750, label: '750 m • LANGIT AURORA' }
+  ];
+  ctx.save();
+  ctx.font = '700 12px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  for (const ms of milestones) {
+    const my = GROUND_Y - ms.m / mPerPx;
+    if (my >= visTop && my <= visBot) {
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(laneLeft + 20, my);
+      ctx.lineTo(laneRight - 20, my);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+      ctx.fillText(ms.label, laneLeft + laneW * 0.5, my - 8);
+    }
+  }
+  ctx.restore();
+
+  // 5. Chasm Floor (0 m)
+  if (visBot >= GROUND_Y - 20) {
+    const floorGrad = ctx.createLinearGradient(0, GROUND_Y, 0, WORLD_H + 140);
+    floorGrad.addColorStop(0, '#1e354d');
+    floorGrad.addColorStop(0.25, '#102033');
+    floorGrad.addColorStop(1, '#070f1a');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(-40, GROUND_Y, viewW + 80, WORLD_H - GROUND_Y + 200);
+
+    // Snow blanket on chasm floor
+    ctx.fillStyle = '#e2f1ff';
+    ctx.fillRect(-40, GROUND_Y - 3, viewW + 80, 10);
+    ctx.fillStyle = 'rgba(147, 197, 253, 0.45)';
+    ctx.fillRect(-40, GROUND_Y + 7, viewW + 80, 5);
+  }
+
+  // 6. Valley Platforms (Snow Ledges, Moving Ice, Frost Spring Pads)
+  const plats = state.valleyPlatforms || [];
+  for (const pl of plats) {
+    if (pl.y < visTop - 40 || pl.y > visBot + 40) continue;
+    const px = pl.curX !== undefined ? pl.curX : pl.x;
+    const py = pl.y;
+    const pw = pl.w;
+    const ph = pl.h;
+
+    if (pl.type === 'spring') {
+      // Glowing frost spring pad
+      const gCx = px + pw * 0.5;
+      const gCy = py + 6;
+      const gRad = pw * 0.85;
+      const glow = ctx.createRadialGradient(gCx, gCy, 4, gCx, gCy, gRad);
+      glow.addColorStop(0, 'rgba(103, 232, 249, 0.48)');
+      glow.addColorStop(0.55, 'rgba(103, 232, 249, 0.14)');
+      glow.addColorStop(1, 'rgba(103, 232, 249, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(gCx, gCy, gRad, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#155e75';
+      ctx.beginPath();
+      ctx.roundRect(px, py + 4, pw, ph - 2, 7);
+      ctx.fill();
+
+      ctx.fillStyle = '#67e8f9';
+      ctx.beginPath();
+      ctx.roundRect(px - 2, py, pw + 4, 8, 5);
+      ctx.fill();
+
+      // Upward chevron accent
+      ctx.strokeStyle = '#ecfeff';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(px + pw * 0.5 - 8, py + 14);
+      ctx.lineTo(px + pw * 0.5, py + 8);
+      ctx.lineTo(px + pw * 0.5 + 8, py + 14);
+      ctx.stroke();
+    } else if (pl.type === 'moving') {
+      // Moving icy platform
+      ctx.fillStyle = '#1e4068';
+      ctx.beginPath();
+      ctx.roundRect(px, py + 4, pw, ph - 2, 7);
+      ctx.fill();
+
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.roundRect(px - 1, py, pw + 2, 8, 5);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(px, py + 2, pw, ph, 7);
+      ctx.stroke();
+    } else {
+      // Standard snow-covered stone ledge
+      ctx.fillStyle = '#253952';
+      ctx.beginPath();
+      ctx.roundRect(px, py + 5, pw, ph - 3, 7);
+      ctx.fill();
+
+      // Thick fluffy snow cap
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath();
+      ctx.roundRect(px - 2, py, pw + 4, 9, 5);
+      ctx.fill();
+
+      // Subtle snow shadow lip
+      ctx.fillStyle = 'rgba(148, 197, 238, 0.45)';
+      ctx.fillRect(px + 2, py + 8, pw - 4, 3);
+    }
+  }
+
+  // 6B. Lane Framing on Desktop / Wide Screens (540px fair climb shaft)
+  if (hasSideWings) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(4, 10, 20, 0.34)';
+    ctx.fillRect(-40, visTop - 100, laneLeft + 40, visBot - visTop + 260);
+    ctx.fillRect(laneRight, visTop - 100, viewW - laneRight + 40, visBot - visTop + 260);
+
+    const borderGradL = ctx.createLinearGradient(laneLeft - 6, 0, laneLeft + 6, 0);
+    borderGradL.addColorStop(0, 'rgba(125, 211, 252, 0)');
+    borderGradL.addColorStop(0.5, 'rgba(186, 230, 253, 0.35)');
+    borderGradL.addColorStop(1, 'rgba(125, 211, 252, 0)');
+    ctx.fillStyle = borderGradL;
+    ctx.fillRect(laneLeft - 6, visTop - 100, 12, visBot - visTop + 260);
+
+    const borderGradR = ctx.createLinearGradient(laneRight - 6, 0, laneRight + 6, 0);
+    borderGradR.addColorStop(0, 'rgba(125, 211, 252, 0)');
+    borderGradR.addColorStop(0.5, 'rgba(186, 230, 253, 0.35)');
+    borderGradR.addColorStop(1, 'rgba(125, 211, 252, 0)');
+    ctx.fillStyle = borderGradR;
+    ctx.fillRect(laneRight - 6, visTop - 100, 12, visBot - visTop + 260);
+    ctx.restore();
+  }
+
+  // 7. Particles
+  for (const pt of state.particles) {
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = Math.max(0, pt.life * 1.4);
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 8. Shadow Character
+  const p = state.player;
+  // Trail
+  for (let i = 0; i < p.trail.length; i++) {
+    const tr = p.trail[i];
+    const alpha = (i / p.trail.length) * 0.34;
+    ctx.fillStyle = activeWhistleZone === 'lift'
+      ? `rgba(103, 232, 249, ${alpha})`
+      : `rgba(186, 230, 253, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(tr.x, tr.y, p.r * (0.45 + 0.48 * (i / p.trail.length)), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle frost aura
+  const aura = ctx.createRadialGradient(p.x, p.y, 8, p.x, p.y, 64);
+  aura.addColorStop(0, activeWhistleZone === 'lift' ? 'rgba(103, 232, 249, 0.34)' : 'rgba(186, 230, 253, 0.18)');
+  aura.addColorStop(1, 'rgba(186, 230, 253, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 64, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body
+  ctx.fillStyle = '#070c16';
+  ctx.strokeStyle = activeWhistleZone === 'lift' ? '#67e8f9' : (activeWhistleZone === 'glide' ? '#34d399' : '#bae6fd');
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Eyes
+  const ex = p.x + p.facing * 5.5;
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(ex - 3.8, p.y - 3, 3.0, 0, Math.PI * 2);
+  ctx.arc(ex + 3.8, p.y - 3, 3.0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Facing indicator arrow
+  ctx.fillStyle = '#67e8f9';
+  ctx.beginPath();
+  const tipX = p.x + p.facing * (p.r + 11);
+  ctx.moveTo(tipX, p.y);
+  ctx.lineTo(tipX - p.facing * 7, p.y - 5);
+  ctx.lineTo(tipX - p.facing * 7, p.y + 5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+
+  // 9. Continuous Multi-Layer Falling Snowflakes (Screen-Space Overlay)
+  ctx.save();
+  const flakes = state.valleySnow || [];
+  for (const sf of flakes) {
+    const sx = ((sf.x * w + Math.sin(state.time * sf.sway + sf.phase) * 22 + state.time * sf.drift * 18) % w + w) % w;
+    const sy = ((sf.y * h + state.time * sf.speed * 42) % h + h) % h;
+    ctx.fillStyle = `rgba(240, 249, 255, ${sf.alpha})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sf.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }

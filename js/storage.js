@@ -17,6 +17,7 @@ export function createDefaultProgress() {
       cleared: false,
       everCleared: false
     })),
+    valleyBestHeight: 0,
     settings: {
       master: 1.0,
       bgm: 0.85,
@@ -49,9 +50,14 @@ export function loadProgress() {
       };
     });
 
+    const valleyBestHeight = typeof parsed.valleyBestHeight === 'number' && Number.isFinite(parsed.valleyBestHeight)
+      ? Math.max(0, Math.floor(parsed.valleyBestHeight))
+      : 0;
+
     return {
       levels: mergedLevels,
       caveFloors: mergedCave,
+      valleyBestHeight,
       settings: {
         ...def.settings,
         ...(parsed.settings || {})

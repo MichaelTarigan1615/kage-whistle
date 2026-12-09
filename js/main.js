@@ -19,9 +19,15 @@ function boot() {
   const hudLivesWrap = document.getElementById('hudLivesWrap');
   const hudLivesHearts = document.getElementById('hudLivesHearts');
   const hudLivesCount = document.getElementById('hudLivesCount');
+  const hudValleyWrap = document.getElementById('hudValleyWrap');
+  const hudValleyZone = document.getElementById('hudValleyZone');
+  const hudValleyBest = document.getElementById('hudValleyBest');
   const hudCenterPill = document.getElementById('hudCenterPill');
   const hudOrbsWrap = document.getElementById('hudOrbsWrap');
   const hudOrbsDivider = document.getElementById('hudOrbsDivider');
+  const hudTimerWrap = document.getElementById('hudTimerWrap');
+  const hudValleyAltWrap = document.getElementById('hudValleyAltWrap');
+  const hudValleyHeight = document.getElementById('hudValleyHeight');
   const hudScore = document.getElementById('hudScore');
   const hudOrbsProgress = document.getElementById('hudOrbsProgress');
   const hudTimer = document.getElementById('hudTimer');
@@ -42,7 +48,7 @@ function boot() {
   const btnCloseCave = document.getElementById('btnCloseCave');
   const caveFloorsGrid = document.getElementById('caveFloorsGrid');
   const caveProgressReadout = document.getElementById('caveProgressReadout');
-  const btnModeSoon2 = document.getElementById('btnModeSoon2');
+  const btnModeValley = document.getElementById('btnModeValley');
   const levelCardsGrid = document.getElementById('levelCardsGrid');
   const survivalStarsReadout = document.getElementById('survivalStarsReadout');
   const btnAskReset = document.getElementById('btnAskReset');
@@ -227,6 +233,9 @@ function boot() {
         hudEnergyWrap.classList.toggle('hidden', isAdv);
         hudAdventureBadge.classList.toggle('hidden', !isAdv);
         hudLivesWrap.classList.add('hidden');
+        hudValleyWrap.classList.add('hidden');
+        hudValleyAltWrap.classList.add('hidden');
+        hudTimerWrap.classList.toggle('hidden', isAdv);
         hudOrbsWrap.classList.toggle('hidden', isAdv);
         hudOrbsDivider.classList.toggle('hidden', isAdv);
         hudCenterPill.classList.toggle('hidden', isAdv);
@@ -268,6 +277,8 @@ function boot() {
         hudEnergyWrap.classList.add('hidden');
         hudAdventureBadge.classList.add('hidden');
         hudLivesWrap.classList.remove('hidden');
+        hudValleyWrap.classList.add('hidden');
+        hudValleyAltWrap.classList.add('hidden');
         hudCenterPill.classList.add('hidden');
         renderLivesUI(lives);
         levelNameFooter.textContent = floor.name;
@@ -281,6 +292,32 @@ function boot() {
       },
       onCaveGameOver(floorIdx) {
         showOverlay('cave_gameover', { floorIdx });
+      },
+      onValleyLoaded(info) {
+        hudLevel.textContent = 'VALLEY';
+        hudEnergyWrap.classList.add('hidden');
+        hudAdventureBadge.classList.add('hidden');
+        hudLivesWrap.classList.add('hidden');
+        hudValleyWrap.classList.remove('hidden');
+        hudValleyZone.textContent = info.zoneName;
+        hudValleyBest.textContent = `Rekor: ${info.bestHeight} m`;
+        hudOrbsWrap.classList.add('hidden');
+        hudOrbsDivider.classList.add('hidden');
+        hudTimerWrap.classList.add('hidden');
+        hudValleyAltWrap.classList.remove('hidden');
+        hudValleyHeight.textContent = '0 m';
+        hudCenterPill.classList.remove('hidden');
+        levelNameFooter.textContent = 'Valley • Dasar Jurang';
+        handleResize();
+      },
+      onValleyHeightUpdate(height, zoneName, bestHeight) {
+        hudValleyHeight.textContent = `${height} m`;
+        hudValleyZone.textContent = zoneName;
+        hudValleyBest.textContent = `Rekor: ${bestHeight} m`;
+        levelNameFooter.textContent = `Valley • ${zoneName}`;
+      },
+      onValleyGameOver(meta) {
+        showOverlay('valley_gameover', meta);
       }
     }
   });
@@ -340,6 +377,29 @@ function boot() {
 
         btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Floor 1' : 'Mulai & Aktifkan Mikrofon';
         btnStartStage.textContent = 'Kembali';
+      } else if (game.state.playType === 'valley') {
+        overlayBadge.textContent = 'Mode Valley • Lembah Salju';
+        overlayTitle.textContent = 'Lembah Salju';
+        overlayDesc.classList.add('hidden');
+        levelGuideDetails.classList.remove('hidden');
+
+        guideZoneTag.textContent = 'Dasar Jurang → Permukaan Lembah → Tebing Salju → Langit';
+        guideZoneTag.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 text-cyan-200 border border-cyan-400/35';
+
+        guideBox1Title.textContent = 'Cara Bermain';
+        guideBox1Title.className = 'text-[11px] font-bold uppercase tracking-wider text-sky-300 mb-1';
+        guideWinText.textContent = 'Karakter memantul otomatis di setiap pijakan salju. Siul normal untuk meluncur ke arah pandang (A/D atau < >), dan siul nada tinggi untuk dorongan terbang ke atas.';
+
+        guideBox2Title.textContent = 'Tujuan Mode Valley';
+        guideBox2Title.className = 'text-[11px] font-bold uppercase tracking-wider text-cyan-300 mb-1.5';
+        guideStarsList.innerHTML = [
+          `<div class="flex items-center gap-2"><span class="text-cyan-300">&#8593;</span><span>Raih <strong>ketinggian setinggi mungkin</strong> melintasi 4 zona salju hingga langit.</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-sky-300">&#9670;</span><span>Pijak <strong>Bantalan Es Berkilau</strong> untuk lompatan ekstra tinggi.</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span>Rekor terbaikmu saat ini: <strong>${progress.valleyBestHeight || 0} m</strong>.</span></div>`
+        ].join('');
+
+        btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Mendaki' : 'Mulai & Aktifkan Mikrofon';
+        btnStartStage.textContent = 'Kembali ke Lobby';
       } else if (game.state.playType === 'adventure') {
         overlayBadge.textContent = 'Mode Adventure';
         overlayTitle.textContent = 'Rimba Malam';
@@ -419,6 +479,12 @@ function boot() {
       overlayTitle.textContent = 'Terjebak di Dalam Gua';
       overlayDesc.textContent = 'Nyawamu habis! Progres Mode Cave direset kembali ke Floor 1 dengan 3 nyawa awal.';
       btnStartMic.textContent = 'Ulang dari Floor 1';
+      btnStartStage.textContent = 'Kembali ke Lobby';
+    } else if (type === 'valley_gameover' && meta) {
+      overlayBadge.textContent = meta.isNewBest ? 'Mode Valley • Rekor Baru!' : 'Mode Valley • Pendakian Berakhir';
+      overlayTitle.textContent = `${meta.height} Meter`;
+      overlayDesc.innerHTML = `Zona tertinggi: <strong>${meta.zoneName}</strong> &bull; Rekor terbaik: <strong>${meta.bestHeight} m</strong>.`;
+      btnStartMic.textContent = 'Coba Lagi';
       btnStartStage.textContent = 'Kembali ke Lobby';
     }
   }
@@ -687,7 +753,17 @@ function boot() {
     caveModal.classList.add('hidden');
     lobbyScreen.classList.remove('hidden');
   });
-  btnModeSoon2.addEventListener('click', () => showToast('Tantangan Ekstra akan segera dibuka!'));
+  btnModeValley.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
+    audioEngine.sfxEnter();
+    survivalModal.classList.add('hidden');
+    caveModal.classList.add('hidden');
+    lobbyScreen.classList.add('hidden');
+    inGameHud.classList.remove('hidden');
+    game.loadValleyWorld();
+    showOverlay('level_guide');
+  });
 
   btnAskReset.addEventListener('click', () => {
     btnAskReset.classList.add('hidden');
@@ -703,6 +779,7 @@ function boot() {
     const fresh = createDefaultProgress();
     progress.levels = fresh.levels;
     progress.caveFloors = fresh.caveFloors;
+    progress.valleyBestHeight = 0;
     saveProgress(progress);
     resetConfirmBox.classList.add('hidden');
     resetConfirmBox.classList.remove('flex');
@@ -756,6 +833,10 @@ function boot() {
       game.loadCaveFloor(0, 3);
       game.state.mode = 'playing';
       hideOverlay();
+    } else if (game.state.mode === 'valley_gameover') {
+      game.loadValleyWorld();
+      game.state.mode = 'playing';
+      hideOverlay();
     }
   });
 
@@ -799,6 +880,7 @@ function boot() {
     settingsModal.classList.add('hidden');
     audioEngine.ensureSfxCtx();
     if (game.state.playType === 'adventure') game.loadAdventureWorld();
+    else if (game.state.playType === 'valley') game.loadValleyWorld();
     else if (game.state.playType === 'cave') { resetCaveProgress(); caveRunActive = true; game.loadCaveFloor(0, 3); }
     else game.loadSurvivalLevel(game.state.levelIdx);
     game.state.mode = 'playing';

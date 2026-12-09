@@ -104,6 +104,15 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     setTimeout(() => playTone(1174.66, 0.22, 'triangle', 0.075), 165);
   }
 
+  function sfxBounce(isSpring = false) {
+    if (isSpring) {
+      playTone(440, 0.12, 'sine', 0.065, 880);
+      setTimeout(() => playTone(783.99, 0.18, 'triangle', 0.06, 1318.5), 55);
+    } else {
+      playTone(320, 0.11, 'sine', 0.055, 520);
+    }
+  }
+
   // --- 3 Distinct Forest Soundscapes (Pagi, Siang, Malam) ---
   function initAmbience() {
     if (ambience.initialized) return;
@@ -505,9 +514,76 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
       src.start(now);
     }
 
+    function triggerIceChime() {
+      if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
+      const actx = audio.sfxCtx;
+      const now = actx.currentTime;
+      const notes = [1318.5, 1567.98, 1760.0, 2093.0, 2349.32, 2637.02];
+      const count = 1 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < count; i++) {
+        const t0 = now + i * (0.22 + Math.random() * 0.18);
+        const f = notes[Math.floor(Math.random() * notes.length)];
+        const osc = actx.createOscillator();
+        const overtone = actx.createOscillator();
+        const g1 = actx.createGain();
+        const g2 = actx.createGain();
+        osc.type = 'sine';
+        overtone.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t0);
+        overtone.frequency.setValueAtTime(f * 2.0, t0);
+        g1.gain.setValueAtTime(0.0001, t0);
+        g1.gain.linearRampToValueAtTime(0.048, t0 + 0.015);
+        g1.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
+        g2.gain.setValueAtTime(0.0001, t0);
+        g2.gain.linearRampToValueAtTime(0.016, t0 + 0.012);
+        g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.72);
+        osc.connect(g1);
+        g1.connect(ambience.masterGain);
+        overtone.connect(g2);
+        g2.connect(ambience.masterGain);
+        osc.start(t0);
+        overtone.start(t0);
+        osc.stop(t0 + 1.4);
+        overtone.stop(t0 + 0.76);
+      }
+    }
+
+    function triggerSnowGust() {
+      if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
+      const actx = audio.sfxCtx;
+      const now = actx.currentTime;
+      const dur = 2.4 + Math.random() * 1.4;
+      const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * dur), actx.sampleRate);
+      const d = buf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < d.length; i++) {
+        const env = Math.sin((i / d.length) * Math.PI);
+        lp = lp * 0.92 + (Math.random() * 2 - 1) * 0.08;
+        d[i] = lp * env * 2.2;
+      }
+      const src = actx.createBufferSource();
+      src.buffer = buf;
+      const bp = actx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(520, now);
+      bp.frequency.exponentialRampToValueAtTime(1180, now + dur * 0.48);
+      bp.frequency.exponentialRampToValueAtTime(460, now + dur);
+      bp.Q.value = 1.6;
+      const g = actx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + dur * 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ambience.masterGain);
+      src.start(now);
+    }
+
     ambience.nextWolfAt = nowMs + 7500;
     ambience.nextWaterDropAt = nowMs + 650;
     ambience.nextBatAt = nowMs + 1900;
+    ambience.nextIceChimeAt = nowMs + 900;
+    ambience.nextSnowGustAt = nowMs + 2200;
 
     ambience.wildlifeTimer = setInterval(() => {
       if (!ambience.active || audio.sfxMuted) return;
@@ -548,6 +624,15 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
           triggerBatSqueak();
           ambience.nextBatAt = t + 2600 + Math.random() * 2800;
         }
+      } else if (ambience.timeOfDay === 'valley') {
+        if (t >= ambience.nextIceChimeAt) {
+          triggerIceChime();
+          ambience.nextIceChimeAt = t + 2100 + Math.random() * 2200;
+        }
+        if (t >= ambience.nextSnowGustAt) {
+          triggerSnowGust();
+          ambience.nextSnowGustAt = t + 4200 + Math.random() * 3400;
+        }
       }
     }, 220);
   }
@@ -565,6 +650,11 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     if (ambience.timeOfDay === 'night' || ambience.timeOfDay === 'cave') {
       // Malam hari (Adventure) & Gua (Cave): hilangkan angin hutan -> hanya satwa/tetesan air gua
       ambience.windGain.gain.setTargetAtTime(0.0001, now, 0.2);
+      ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
+    } else if (ambience.timeOfDay === 'valley') {
+      // Lembah Salju (Valley): angin dingin pegunungan + dentingan kristal es + hembusan salju
+      ambience.windFilter.frequency.setTargetAtTime(760, now, 0.35);
+      ambience.windGain.gain.setTargetAtTime(0.072, now, 0.25);
       ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
     } else if (ambience.timeOfDay === 'noon') {
       // Siang hari: hembusan angin hangat tipis + tonggeret + burung siang
@@ -780,6 +870,7 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     sfxWin,
     sfxFail,
     sfxHurt,
-    sfxLife
+    sfxLife,
+    sfxBounce
   };
 }

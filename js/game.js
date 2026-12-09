@@ -6,6 +6,8 @@ import {
   LEVELS,
   CAVE_FLOORS,
   ADVENTURE_CONFIG,
+  VALLEY_CONFIG,
+  getValleyZone,
   generateAdventureChunk,
   createFireflies,
   createGrassBlades,
@@ -65,6 +67,15 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     crystals: [],
     extraLives: [],
     caveDust: [],
+    // Mode Valley (v5.0)
+    valleyCamY: 0,
+    valleyMaxHeight: 0,
+    valleyPlatforms: [],
+    valleyHighestPlatY: GROUND_Y,
+    valleySnow: [],
+    valleyLiftFuel: 1.0,
+    valleyLaneLeft: 0,
+    valleyLaneW: 540,
     chunkCache: new Map(),
     lastChunkSpanKey: '',
     lastTime: 0,
@@ -265,6 +276,157 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     callbacks.onCaveLoaded?.(idx, floor, state.lives);
   }
 
+
+  function createValleySnow() {
+    const flakes = [];
+    for (let i = 0; i < 95; i++) {
+      flakes.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.2 + Math.random() * 2.6,
+        speed: 0.9 + Math.random() * 1.9,
+        sway: 0.7 + Math.random() * 1.4,
+        drift: 0.4 + Math.random() * 1.0,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.35 + Math.random() * 0.55
+      });
+    }
+    return flakes;
+  }
+
+  const VALLEY_LANE_W = 540;
+
+  function getValleyLaneBounds() {
+    const viewW = Math.max(VALLEY_LANE_W, cam.viewW || VALLEY_LANE_W);
+    const left = (viewW - VALLEY_LANE_W) * 0.5;
+    state.valleyLaneLeft = left;
+    state.valleyLaneW = VALLEY_LANE_W;
+    return { left, right: left + VALLEY_LANE_W, width: VALLEY_LANE_W };
+  }
+
+  function generateValleyPlatformsUpTo(targetMinY) {
+    const lane = getValleyLaneBounds();
+    const margin = 24;
+    const usableW = lane.width - margin * 2;
+    const mPerPx = VALLEY_CONFIG.metersPerPx;
+
+    while (state.valleyHighestPlatY > targetMinY) {
+      const curMeters = Math.max(0, (GROUND_Y - state.valleyHighestPlatY) * mPerPx);
+      const gap = 90 + Math.random() * (curMeters > 280 ? 40 : 30);
+      const nextY = state.valleyHighestPlatY - gap;
+      const baseW = curMeters > 480 ? 50 : (curMeters > 280 ? 56 : (curMeters > 120 ? 64 : 72));
+      const pw = baseW + Math.random() * 16;
+      const px = lane.left + margin + Math.random() * Math.max(10, usableW - pw);
+
+      let type = 'snow';
+      const roll = Math.random();
+      if (roll < 0.14) {
+        type = 'spring';
+      } else if (curMeters >= 75 && roll < (curMeters > 280 ? 0.42 : 0.30)) {
+        type = 'moving';
+      }
+
+      const maxRange = Math.min(92, Math.max(30, (usableW - pw) * 0.36));
+      const minCenterX = lane.left + margin + maxRange;
+      const maxCenterX = lane.right - margin - pw - maxRange;
+      const centerX = Math.max(minCenterX, Math.min(maxCenterX, px));
+
+      state.valleyPlatforms.push({
+        x: type === 'moving' ? centerX : px,
+        curX: type === 'moving' ? centerX : px,
+        y: nextY,
+        w: pw,
+        h: 18,
+        type,
+        range: type === 'moving' ? maxRange : 0,
+        speed: type === 'moving' ? (1.2 + Math.random() * 0.9) : 0,
+        phase: Math.random() * Math.PI * 2
+      });
+      state.valleyHighestPlatY = nextY;
+    }
+
+    // Prune platforms far below camera
+    const pruneY = state.valleyCamY + WORLD_H + 260;
+    if (state.valleyPlatforms.length > 140) {
+      state.valleyPlatforms = state.valleyPlatforms.filter(pl => pl.y <= pruneY);
+    }
+  }
+
+  function loadValleyWorld() {
+    const lane = getValleyLaneBounds();
+    const laneCenter = lane.left + lane.width * 0.5;
+    state.playType = 'valley';
+    state.worldConfig = VALLEY_CONFIG;
+    state.worldW = Math.max(VALLEY_LANE_W, cam.viewW || VALLEY_LANE_W);
+    state.levelElapsed = 0;
+    state.valleyCamY = 0;
+    state.valleyMaxHeight = 0;
+    state.valleyLiftFuel = 1.0;
+    state.shadowSource = 'valley';
+
+    state.trees = [];
+    state.clouds = [];
+    state.rocks = [];
+    state.orbs = [];
+    state.portal = null;
+    state.fireflies = [];
+    state.grass = [];
+    state.fogBands = [];
+    state.particles = [];
+    state.pitfalls = [];
+    state.movingPlatforms = [];
+    state.updrafts = [];
+    state.bats = [];
+    state.stalactites = [];
+    state.crystals = [];
+    state.extraLives = [];
+
+    state.player = {
+      x: laneCenter,
+      y: GROUND_Y - 22,
+      vx: 0,
+      vy: -540,
+      r: 19,
+      facing: 1,
+      trail: []
+    };
+
+    state.valleySnow = createValleySnow();
+    state.valleyPlatforms = [];
+    state.valleyHighestPlatY = GROUND_Y - 12;
+
+    // Guaranteed starter snow ledges right above the chasm floor
+    const starterOffsets = [
+      { dx: 0, dy: 96, w: 94 },
+      { dx: -115, dy: 194, w: 84 },
+      { dx: 115, dy: 292, w: 80 }
+    ];
+    for (const s of starterOffsets) {
+      const px = Math.max(lane.left + 20, Math.min(lane.right - s.w - 20, laneCenter + s.dx - s.w * 0.5));
+      const py = GROUND_Y - s.dy;
+      state.valleyPlatforms.push({
+        x: px,
+        curX: px,
+        y: py,
+        w: s.w,
+        h: 18,
+        type: 'snow',
+        range: 0,
+        speed: 0,
+        phase: 0
+      });
+      state.valleyHighestPlatY = py;
+    }
+    generateValleyPlatformsUpTo(-WORLD_H * 1.6);
+
+    setFacing(1);
+    cam.x = 0;
+    callbacks.onValleyLoaded?.({
+      bestHeight: progress.valleyBestHeight || 0,
+      zoneName: getValleyZone(0).name
+    });
+  }
+
   function damageCavePlayer(respawnAtSafe) {
     state.lives = Math.max(0, state.lives - 1);
     state.invulnTimer = 1.65;
@@ -375,6 +537,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     const isNight = Boolean(cfg.isNight);
     const isEndless = Boolean(cfg.isEndless);
     const isCave = Boolean(cfg.isCave);
+    const isValley = Boolean(cfg.isValley);
 
     // Backsound aktif di Homescreen, Lobby, Guide, dan Playing (hening hanya saat Paused)
     const soundActive = state.mode !== 'paused';
@@ -388,8 +551,134 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     state.time += dt;
     const activeZone = audioEngine.updateAudioAnalysis();
 
-    if (!isNight && !isCave) {
+    if (!isNight && !isCave && !isValley) {
       state.sunAngle = cfg.sunBaseAngle + Math.sin(state.time * cfg.sunSwingSpeed) * cfg.sunSwingAmp;
+    }
+
+    // === MODE VALLEY (SKY JUMP) UPDATE ===
+    if (isValley) {
+      for (const pl of state.valleyPlatforms) {
+        if (pl.type === 'moving') {
+          pl.curX = pl.x + Math.sin(state.time * pl.speed + pl.phase) * pl.range;
+        }
+      }
+
+      if (state.mode !== 'playing') {
+        if (state.mode === 'level_select') {
+          // Gentle scenic camera drift in Lobby when Valley was last played
+          state.valleyCamY = Math.min(0, state.valleyCamY - 14 * dt);
+          generateValleyPlatformsUpTo(state.valleyCamY - WORLD_H);
+        }
+        return;
+      }
+
+      state.levelElapsed += dt;
+      const p = state.player;
+      const lane = getValleyLaneBounds();
+
+      let moveX = 0;
+      let lift = false;
+      if (activeZone === 'glide') {
+        moveX = p.facing * 1.0;
+      } else if (activeZone === 'lift') {
+        moveX = p.facing * 0.85;
+        lift = true;
+      }
+
+      const speedX = lift ? 290 : 335;
+      p.vx += (moveX * speedX - p.vx) * Math.min(1, dt * 11);
+
+      if (lift && state.valleyLiftFuel > 0) {
+        state.valleyLiftFuel = Math.max(0, state.valleyLiftFuel - dt * 0.95);
+        p.vy += (-430 - p.vy) * Math.min(1, dt * 9);
+        if (Math.random() < 0.35) spawnParticles(p.x, p.y + p.r, '#67e8f9', 1);
+      } else {
+        p.vy += 860 * dt;
+        if (p.vy > 640) p.vy = 640;
+      }
+
+      p.x += p.vx * dt;
+      // Seamless horizontal wrap strictly within the 540px Valley lane (fair on mobile & desktop)
+      if (p.x < lane.left - p.r) p.x = lane.right + p.r;
+      else if (p.x > lane.right + p.r) p.x = lane.left - p.r;
+
+      const prevBottom = p.y + p.r;
+      p.y += p.vy * dt;
+
+      // Safe chasm floor bounce while near bottom (below 18m)
+      if (state.valleyMaxHeight < 18 && p.y + p.r >= GROUND_Y) {
+        p.y = GROUND_Y - p.r;
+        p.vy = -605;
+        state.valleyLiftFuel = 1.0;
+        audioEngine.sfxBounce(false);
+        spawnParticles(p.x, GROUND_Y - 2, '#e0f2fe', 7);
+      }
+
+      // Platform landing auto-bounce (only while falling)
+      if (p.vy >= 0) {
+        for (const pl of state.valleyPlatforms) {
+          const px = pl.curX !== undefined ? pl.curX : pl.x;
+          if (
+            prevBottom <= pl.y + 18 &&
+            p.y + p.r >= pl.y &&
+            p.x + p.r * 0.58 >= px &&
+            p.x - p.r * 0.58 <= px + pl.w
+          ) {
+            const isSpring = pl.type === 'spring';
+            p.y = pl.y - p.r;
+            p.vy = isSpring ? -860 : -605;
+            state.valleyLiftFuel = 1.0;
+            audioEngine.sfxBounce(isSpring);
+            spawnParticles(p.x, pl.y, isSpring ? '#67e8f9' : '#f0f9ff', isSpring ? 14 : 7);
+            break;
+          }
+        }
+      }
+
+      // Camera moves strictly upward following player's highest climb
+      const targetCamY = Math.min(0, p.y - cam.viewH * 0.44);
+      if (targetCamY < state.valleyCamY) {
+        state.valleyCamY += (targetCamY - state.valleyCamY) * Math.min(1, dt * 8.5);
+      }
+      generateValleyPlatformsUpTo(state.valleyCamY - WORLD_H * 1.5);
+
+      const curM = Math.max(0, Math.floor((GROUND_Y - p.r - p.y) * cfg.metersPerPx));
+      if (curM > state.valleyMaxHeight) {
+        state.valleyMaxHeight = curM;
+      }
+      const zone = getValleyZone(state.valleyMaxHeight);
+      const displayBest = Math.max(progress.valleyBestHeight || 0, state.valleyMaxHeight);
+      callbacks.onValleyHeightUpdate?.(state.valleyMaxHeight, zone.name, displayBest);
+
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 14) p.trail.shift();
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // Fell below the climbed viewport -> Run ends
+      if (state.valleyMaxHeight >= 15 && p.y - p.r > state.valleyCamY + cam.viewH + 34) {
+        const isNewBest = state.valleyMaxHeight > (progress.valleyBestHeight || 0);
+        if (isNewBest) {
+          progress.valleyBestHeight = state.valleyMaxHeight;
+          saveProgress(progress);
+          audioEngine.sfxWin();
+        } else {
+          audioEngine.sfxFail();
+        }
+        callbacks.onValleyGameOver?.({
+          height: state.valleyMaxHeight,
+          bestHeight: progress.valleyBestHeight || state.valleyMaxHeight,
+          zoneName: getValleyZone(state.valleyMaxHeight).name,
+          isNewBest
+        });
+      }
+      return;
     }
 
     // Drifting morning fog
@@ -698,15 +987,38 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     canvas.height = Math.max(240, Math.floor(rect.height * dpr));
     const bottomReserve = isTouch ? Math.round(92 * dpr) : 0;
     const usableH = Math.max(200, canvas.height - bottomReserve);
-    cam.scale = Math.max(canvas.width / 1440, usableH / WORLD_H);
-    cam.viewW = canvas.width / cam.scale;
-    cam.viewH = usableH / cam.scale;
-    cam.offsetY = usableH - WORLD_H * cam.scale;
-    if (state.worldConfig.isEndless) {
-      syncEndlessChunks();
+    if (state.worldConfig.isValley) {
+      const prevLeft = state.valleyLaneLeft || 0;
+      cam.scale = Math.min(usableH / WORLD_H, canvas.width / VALLEY_LANE_W);
+      cam.viewW = canvas.width / cam.scale;
+      cam.viewH = usableH / cam.scale;
+      cam.offsetY = usableH - WORLD_H * cam.scale;
+      cam.x = 0;
+      state.worldW = cam.viewW;
+      const lane = getValleyLaneBounds();
+      const dx = lane.left - prevLeft;
+      if (Math.abs(dx) > 0.5) {
+        state.player.x += dx;
+        for (const tr of state.player.trail) tr.x += dx;
+        for (const pl of state.valleyPlatforms) {
+          pl.x += dx;
+          if (pl.curX !== undefined) pl.curX += dx;
+        }
+        for (const pt of state.particles) pt.x += dx;
+      }
+      state.player.x = Math.max(lane.left - state.player.r, Math.min(lane.right + state.player.r, state.player.x));
+      generateValleyPlatformsUpTo(state.valleyCamY - WORLD_H);
     } else {
-      const maxCamX = Math.max(0, state.worldW - cam.viewW);
-      cam.x = Math.max(0, Math.min(maxCamX, state.player.x - cam.viewW * 0.45));
+      cam.scale = Math.max(canvas.width / 1440, usableH / WORLD_H);
+      cam.viewW = canvas.width / cam.scale;
+      cam.viewH = usableH / cam.scale;
+      cam.offsetY = usableH - WORLD_H * cam.scale;
+      if (state.worldConfig.isEndless) {
+        syncEndlessChunks();
+      } else {
+        const maxCamX = Math.max(0, state.worldW - cam.viewW);
+        cam.x = Math.max(0, Math.min(maxCamX, state.player.x - cam.viewW * 0.45));
+      }
     }
     render();
   }
@@ -735,6 +1047,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     loadSurvivalLevel,
     loadAdventureWorld,
     loadCaveFloor,
+    loadValleyWorld,
     resize,
     render,
     startLoop

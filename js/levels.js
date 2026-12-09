@@ -730,3 +730,27 @@ export const CAVE_FLOORS = [
     }
   }
 ];
+
+export const VALLEY_ZONES = [
+  { minM: 0,   name: 'Dasar Jurang',     tag: '0–120 m' },
+  { minM: 120, name: 'Permukaan Lembah', tag: '120–280 m' },
+  { minM: 280, name: 'Tebing Salju',     tag: '280–480 m' },
+  { minM: 480, name: 'Langit Bersalju',  tag: '480 m+' }
+];
+
+export function getValleyZone(meters) {
+  let current = VALLEY_ZONES[0];
+  for (const z of VALLEY_ZONES) {
+    if (meters >= z.minM) current = z;
+  }
+  return current;
+}
+
+export const VALLEY_CONFIG = {
+  id: 'valley',
+  name: 'Valley • Lembah Salju',
+  shortName: 'Lembah Salju',
+  isValley: true,
+  timeOfDay: 'valley',
+  metersPerPx: 1 / 12
+};

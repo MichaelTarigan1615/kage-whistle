@@ -312,34 +312,50 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
 
     while (state.valleyHighestPlatY > targetMinY) {
       const curMeters = Math.max(0, (GROUND_Y - state.valleyHighestPlatY) * mPerPx);
-      const gap = 90 + Math.random() * (curMeters > 280 ? 40 : 30);
+      const gapExtra = curMeters > 1050 ? 46 : (curMeters > 600 ? 40 : (curMeters > 250 ? 34 : 26));
+      const gap = 90 + Math.random() * gapExtra;
       const nextY = state.valleyHighestPlatY - gap;
-      const baseW = curMeters > 480 ? 50 : (curMeters > 280 ? 56 : (curMeters > 120 ? 64 : 72));
+      const baseW = curMeters >= 1050 ? 50 : (curMeters >= 600 ? 56 : (curMeters >= 250 ? 64 : 72));
       const pw = baseW + Math.random() * 16;
       const px = lane.left + margin + Math.random() * Math.max(10, usableW - pw);
 
       let type = 'snow';
       const roll = Math.random();
-      if (roll < 0.14) {
+      const inSky = curMeters >= 1050;
+      const springChance = inSky ? 0.11 : 0.13;
+      const cloudChance = inSky ? Math.min(0.46, 0.32 + ((curMeters - 1050) / 1400) * 0.14) : 0;
+      const movingChance = curMeters >= 180
+        ? Math.min(0.46, 0.20 + ((curMeters - 180) / 1200) * 0.26)
+        : 0;
+
+      if (roll < springChance) {
         type = 'spring';
-      } else if (curMeters >= 75 && roll < (curMeters > 280 ? 0.42 : 0.30)) {
+      } else if (inSky && roll < springChance + cloudChance) {
+        type = 'cloud';
+      } else if (roll < springChance + cloudChance + movingChance) {
         type = 'moving';
       }
 
-      const maxRange = Math.min(92, Math.max(30, (usableW - pw) * 0.36));
+      const isMoving = type === 'moving' || (type === 'cloud' && curMeters >= 1450 && Math.random() < 0.38);
+      const maxRange = Math.min(108, Math.max(36, (usableW - pw) * 0.38));
       const minCenterX = lane.left + margin + maxRange;
       const maxCenterX = lane.right - margin - pw - maxRange;
       const centerX = Math.max(minCenterX, Math.min(maxCenterX, px));
+      const altBoost = Math.min(2.6, (curMeters / 1200) * 2.15);
+      const moveSpeed = isMoving ? (1.25 + altBoost + Math.random() * 0.75) : 0;
 
       state.valleyPlatforms.push({
-        x: type === 'moving' ? centerX : px,
-        curX: type === 'moving' ? centerX : px,
+        x: isMoving ? centerX : px,
+        curX: isMoving ? centerX : px,
         y: nextY,
         w: pw,
         h: 18,
         type,
-        range: type === 'moving' ? maxRange : 0,
-        speed: type === 'moving' ? (1.2 + Math.random() * 0.9) : 0,
+        isMoving,
+        used: false,
+        fadeTimer: 0,
+        range: isMoving ? maxRange : 0,
+        speed: moveSpeed,
         phase: Math.random() * Math.PI * 2
       });
       state.valleyHighestPlatY = nextY;
@@ -558,8 +574,11 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     // === MODE VALLEY (SKY JUMP) UPDATE ===
     if (isValley) {
       for (const pl of state.valleyPlatforms) {
-        if (pl.type === 'moving') {
+        if (pl.isMoving || pl.type === 'moving') {
           pl.curX = pl.x + Math.sin(state.time * pl.speed + pl.phase) * pl.range;
+        }
+        if (pl.used && pl.fadeTimer > 0) {
+          pl.fadeTimer = Math.max(0, pl.fadeTimer - dt);
         }
       }
 
@@ -617,6 +636,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
       // Platform landing auto-bounce (only while falling)
       if (p.vy >= 0) {
         for (const pl of state.valleyPlatforms) {
+          if (pl.used) continue;
           const px = pl.curX !== undefined ? pl.curX : pl.x;
           if (
             prevBottom <= pl.y + 18 &&
@@ -625,11 +645,18 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
             p.x - p.r * 0.58 <= px + pl.w
           ) {
             const isSpring = pl.type === 'spring';
+            const isCloud = pl.type === 'cloud';
             p.y = pl.y - p.r;
             p.vy = isSpring ? -860 : -605;
             state.valleyLiftFuel = 1.0;
             audioEngine.sfxBounce(isSpring);
-            spawnParticles(p.x, pl.y, isSpring ? '#67e8f9' : '#f0f9ff', isSpring ? 14 : 7);
+            if (isCloud) {
+              pl.used = true;
+              pl.fadeTimer = 0.28;
+              spawnParticles(px + pl.w * 0.5, pl.y + 6, '#e0f2fe', 14);
+            } else {
+              spawnParticles(p.x, pl.y, isSpring ? '#67e8f9' : '#f0f9ff', isSpring ? 14 : 7);
+            }
             break;
           }
         }
@@ -985,7 +1012,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.max(320, Math.floor(rect.width * dpr));
     canvas.height = Math.max(240, Math.floor(rect.height * dpr));
-    const bottomReserve = isTouch ? Math.round(92 * dpr) : 0;
+    const bottomReserve = isTouch ? Math.min(Math.round(86 * dpr), Math.round(canvas.height * 0.16)) : 0;
     const usableH = Math.max(200, canvas.height - bottomReserve);
     if (state.worldConfig.isValley) {
       const prevLeft = state.valleyLaneLeft || 0;

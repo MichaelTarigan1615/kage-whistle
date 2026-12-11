@@ -1,0 +1,10 @@
+{
+  "name": "Kage Whistle",
+  "short_name": "Kage Whistle",
+  "description": "Game interaktif berbasis siulan dengan Web Audio API.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#060b11",
+  "theme_color": "#060b11"
+}

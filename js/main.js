@@ -43,12 +43,21 @@ function boot() {
   const btnModeSurvival = document.getElementById('btnModeSurvival');
   const btnCloseSurvival = document.getElementById('btnCloseSurvival');
   const btnPlayAdventure = document.getElementById('btnPlayAdventure');
+  const labelModeNight = document.getElementById('labelModeNight');
+  const iconModeNight = document.getElementById('iconModeNight');
   const btnModeCave = document.getElementById('btnModeCave');
+  const labelModeCave = document.getElementById('labelModeCave');
+  const iconModeCave = document.getElementById('iconModeCave');
   const caveModal = document.getElementById('caveModal');
   const btnCloseCave = document.getElementById('btnCloseCave');
   const caveFloorsGrid = document.getElementById('caveFloorsGrid');
   const caveProgressReadout = document.getElementById('caveProgressReadout');
   const btnModeValley = document.getElementById('btnModeValley');
+  const labelModeValley = document.getElementById('labelModeValley');
+  const iconModeValley = document.getElementById('iconModeValley');
+  const lobbyDayMeta = document.getElementById('lobbyDayMeta');
+  const lobbyCaveMeta = document.getElementById('lobbyCaveMeta');
+  const lobbyValleyMeta = document.getElementById('lobbyValleyMeta');
   const levelCardsGrid = document.getElementById('levelCardsGrid');
   const survivalStarsReadout = document.getElementById('survivalStarsReadout');
   const btnAskReset = document.getElementById('btnAskReset');
@@ -79,6 +88,9 @@ function boot() {
   const btnToggleMic = document.getElementById('btnToggleMic');
   const micDot = document.getElementById('micDot');
   const micLabel = document.getElementById('micLabel');
+  const chkFullscreen = document.getElementById('chkFullscreen');
+  const mobileLandscapeRow = document.getElementById('mobileLandscapeRow');
+  const chkLandscape = document.getElementById('chkLandscape');
   const btnSettings = document.getElementById('btnSettings');
   const btnSettingsMobile = document.getElementById('btnSettingsMobile');
   const btnLobbySettings = document.getElementById('btnLobbySettings');
@@ -150,6 +162,10 @@ function boot() {
     hudLivesCount.innerHTML = `&times;${lives}`;
   }
 
+  function formatMeters(m) {
+    return `${Math.max(0, Math.floor(m || 0)).toLocaleString('id-ID')} m`;
+  }
+
   let caveRunActive = false;
 
   function resetCaveProgress() {
@@ -163,13 +179,87 @@ function boot() {
     game.state.caveFloorIndex = 0;
   }
 
-  function detectDeviceUI() {
-    const isTouch = window.matchMedia('(pointer: coarse)').matches ||
+  function getModeUnlocks() {
+    const dayClearedAny = progress.levels.some(lv => lv.stars >= 1);
+    const dayClearedAll = progress.levels.every(lv => lv.stars >= 1);
+    const caveClearedAny = progress.caveFloors.some(fl => Boolean(fl.everCleared));
+    return {
+      day: true,
+      night: dayClearedAny,
+      cave: dayClearedAll,
+      valley: caveClearedAny
+    };
+  }
+
+  function applyLobbyModeLockUI() {
+    const u = getModeUnlocks();
+
+    if (u.night) {
+      btnPlayAdventure.className = 'stone-btn stone-btn-night w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4';
+      labelModeNight.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-sky-100';
+      iconModeNight.className = 'text-sky-300 text-3xl font-bold';
+      iconModeNight.innerHTML = '&rsaquo;';
+    } else {
+      btnPlayAdventure.className = 'stone-btn-locked w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4';
+      labelModeNight.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-slate-400';
+      iconModeNight.className = 'text-slate-500 text-xl';
+      iconModeNight.innerHTML = '&#128274;';
+    }
+
+    if (u.cave) {
+      btnModeCave.className = 'stone-btn stone-btn-cave w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4';
+      labelModeCave.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-rose-100 leading-tight';
+      lobbyCaveMeta.className = 'text-xs sm:text-sm font-mono font-semibold text-rose-200/85 mt-0.5';
+      iconModeCave.className = 'text-rose-300 text-3xl font-bold';
+      iconModeCave.innerHTML = '&rsaquo;';
+    } else {
+      btnModeCave.className = 'stone-btn-locked w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4';
+      labelModeCave.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-slate-400 leading-tight';
+      lobbyCaveMeta.className = 'text-xs sm:text-sm font-mono font-semibold text-slate-500 mt-0.5';
+      iconModeCave.className = 'text-slate-500 text-xl';
+      iconModeCave.innerHTML = '&#128274;';
+    }
+
+    if (u.valley) {
+      btnModeValley.className = 'stone-btn stone-btn-valley w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4';
+      labelModeValley.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-cyan-100 leading-tight';
+      lobbyValleyMeta.className = 'text-xs sm:text-sm font-mono font-semibold text-cyan-200/85 mt-0.5';
+      iconModeValley.className = 'text-cyan-300 text-3xl font-bold';
+      iconModeValley.innerHTML = '&rsaquo;';
+    } else {
+      btnModeValley.className = 'stone-btn-locked w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4';
+      labelModeValley.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-slate-400 leading-tight';
+      lobbyValleyMeta.className = 'text-xs sm:text-sm font-mono font-semibold text-slate-500 mt-0.5';
+      iconModeValley.className = 'text-slate-500 text-xl';
+      iconModeValley.innerHTML = '&#128274;';
+    }
+  }
+
+  function isMobileOrTouchDevice() {
+    return window.matchMedia('(pointer: coarse)').matches ||
       ('ontouchstart' in window) ||
-      window.innerWidth < 768;
+      (navigator.maxTouchPoints > 0) ||
+      Math.min(window.innerWidth, window.innerHeight) < 768;
+  }
+
+  function detectDeviceUI() {
+    const isTouch = isMobileOrTouchDevice();
     mobileTouchControls.classList.toggle('hidden', !isTouch);
     desktopFacingHint.classList.toggle('hidden', isTouch);
+    mobileLandscapeRow.classList.toggle('hidden', !isTouch);
     return isTouch;
+  }
+
+  function isFullscreenActive() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function syncDisplaySettingsUI() {
+    chkFullscreen.checked = isFullscreenActive();
+    const isLand = window.innerWidth > window.innerHeight;
+    if (isMobileOrTouchDevice()) {
+      chkLandscape.checked = isLand;
+    }
   }
 
   // --- Modul Audio ---
@@ -229,7 +319,7 @@ function boot() {
       },
       onWorldLoaded(info) {
         const isAdv = info.playType === 'adventure';
-        hudLevel.textContent = isAdv ? 'MALAM' : `${info.levelIdx + 1}/${info.totalLevels}`;
+        hudLevel.textContent = isAdv ? 'NIGHT' : `${info.levelIdx + 1}/${info.totalLevels}`;
         hudEnergyWrap.classList.toggle('hidden', isAdv);
         hudAdventureBadge.classList.toggle('hidden', !isAdv);
         hudLivesWrap.classList.add('hidden');
@@ -300,7 +390,7 @@ function boot() {
         hudLivesWrap.classList.add('hidden');
         hudValleyWrap.classList.remove('hidden');
         hudValleyZone.textContent = info.zoneName;
-        hudValleyBest.textContent = `Rekor: ${info.bestHeight} m`;
+        hudValleyBest.textContent = `Rekor: ${formatMeters(info.bestHeight)}`;
         hudOrbsWrap.classList.add('hidden');
         hudOrbsDivider.classList.add('hidden');
         hudTimerWrap.classList.add('hidden');
@@ -311,9 +401,9 @@ function boot() {
         handleResize();
       },
       onValleyHeightUpdate(height, zoneName, bestHeight) {
-        hudValleyHeight.textContent = `${height} m`;
+        hudValleyHeight.textContent = formatMeters(height);
         hudValleyZone.textContent = zoneName;
-        hudValleyBest.textContent = `Rekor: ${bestHeight} m`;
+        hudValleyBest.textContent = `Rekor: ${formatMeters(bestHeight)}`;
         levelNameFooter.textContent = `Valley • ${zoneName}`;
       },
       onValleyGameOver(meta) {
@@ -394,14 +484,14 @@ function boot() {
         guideBox2Title.className = 'text-[11px] font-bold uppercase tracking-wider text-cyan-300 mb-1.5';
         guideStarsList.innerHTML = [
           `<div class="flex items-center gap-2"><span class="text-cyan-300">&#8593;</span><span>Raih <strong>ketinggian setinggi mungkin</strong> melintasi 4 zona salju hingga langit.</span></div>`,
-          `<div class="flex items-center gap-2"><span class="text-sky-300">&#9670;</span><span>Pijak <strong>Bantalan Es Berkilau</strong> untuk lompatan ekstra tinggi.</span></div>`,
-          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span>Rekor terbaikmu saat ini: <strong>${progress.valleyBestHeight || 0} m</strong>.</span></div>`
+          `<div class="flex items-center gap-2"><span class="text-sky-300">&#9670;</span><span>Pijak <strong>Bantalan Es</strong> untuk lompatan tinggi; di zona Langit, <strong>Awan</strong> hanya bisa dipijak 1 kali.</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span>Rekor terbaikmu saat ini: <strong>${formatMeters(progress.valleyBestHeight || 0)}</strong>.</span></div>`
         ].join('');
 
         btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Mendaki' : 'Mulai & Aktifkan Mikrofon';
         btnStartStage.textContent = 'Kembali ke Lobby';
       } else if (game.state.playType === 'adventure') {
-        overlayBadge.textContent = 'Mode Adventure';
+        overlayBadge.textContent = 'Mode Night';
         overlayTitle.textContent = 'Rimba Malam';
         overlayDesc.textContent = 'Di mode ini kamu bebas menjelajah hutan malam tanpa batas, tanpa sinar matahari, dan tanpa objektif.';
         btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Jelajah' : 'Mulai & Aktifkan Mikrofon';
@@ -462,7 +552,7 @@ function boot() {
       overlayBadge.textContent = meta.isNewBest ? 'Semua Level Selesai • Rekor Baru!' : 'Semua Level Selesai';
       overlayTitle.textContent = 'Penguasa Rimba Bayangan!';
       renderStarResult(meta);
-      overlayDesc.innerHTML = `Selamat! Kamu menuntaskan seluruh 6 level Survival dengan skor <strong>${meta.finalScore}</strong>.`;
+      overlayDesc.innerHTML = `Selamat! Kamu menuntaskan seluruh 6 level Mode Day dengan skor <strong>${meta.finalScore}</strong>.`;
       btnStartMic.textContent = 'Ulang Level Ini';
       btnStartStage.textContent = 'Kembali ke Lobby';
     } else if (type === 'cave_complete' && meta) {
@@ -482,8 +572,8 @@ function boot() {
       btnStartStage.textContent = 'Kembali ke Lobby';
     } else if (type === 'valley_gameover' && meta) {
       overlayBadge.textContent = meta.isNewBest ? 'Mode Valley • Rekor Baru!' : 'Mode Valley • Pendakian Berakhir';
-      overlayTitle.textContent = `${meta.height} Meter`;
-      overlayDesc.innerHTML = `Zona tertinggi: <strong>${meta.zoneName}</strong> &bull; Rekor terbaik: <strong>${meta.bestHeight} m</strong>.`;
+      overlayTitle.textContent = `${Math.floor(meta.height || 0).toLocaleString('id-ID')} Meter`;
+      overlayDesc.innerHTML = `Zona tertinggi: <strong>${meta.zoneName}</strong> &bull; Rekor terbaik: <strong>${formatMeters(meta.bestHeight)}</strong>.`;
       btnStartMic.textContent = 'Coba Lagi';
       btnStartStage.textContent = 'Kembali ke Lobby';
     }
@@ -494,10 +584,12 @@ function boot() {
   }
 
   function renderLobbyAndLevels() {
+    applyLobbyModeLockUI();
     let totalStars = 0;
     progress.levels.forEach(lv => { totalStars += lv.stars; });
     const starsStr = `${totalStars} / ${LEVELS.length * 3}`;
     survivalStarsReadout.textContent = starsStr;
+    lobbyDayMeta.innerHTML = `&#9733; ${totalStars}/${LEVELS.length * 3}`;
 
     levelCardsGrid.innerHTML = '';
     LEVELS.forEach((tpl, idx) => {
@@ -555,6 +647,8 @@ function boot() {
     let everClearedCount = 0;
     progress.caveFloors.forEach(fl => { if (fl.everCleared) everClearedCount++; });
     caveProgressReadout.textContent = `${everClearedCount} / ${CAVE_FLOORS.length} Selesai`;
+    lobbyCaveMeta.textContent = `${everClearedCount}/${CAVE_FLOORS.length}`;
+    lobbyValleyMeta.textContent = formatMeters(progress.valleyBestHeight || 0);
 
     caveFloorsGrid.innerHTML = '';
     CAVE_FLOORS.forEach((fl, idx) => {
@@ -673,6 +767,8 @@ function boot() {
     audioEngine.ensureSfxCtx();
     audioEngine.initAmbience();
     syncAudioSettingsUI();
+    detectDeviceUI();
+    syncDisplaySettingsUI();
     const inActivePlay = game.state.mode === 'playing' || game.state.mode === 'paused';
     if (game.state.mode === 'playing') {
       game.state.mode = 'paused';
@@ -725,6 +821,10 @@ function boot() {
   });
 
   btnPlayAdventure.addEventListener('click', () => {
+    if (!getModeUnlocks().night) {
+      showToast('Selesaikan minimal 1 level di mode DAY untuk membuka mode NIGHT.');
+      return;
+    }
     audioEngine.ensureSfxCtx();
     audioEngine.initAmbience();
     audioEngine.sfxEnter();
@@ -737,6 +837,10 @@ function boot() {
   });
 
   btnModeCave.addEventListener('click', () => {
+    if (!getModeUnlocks().cave) {
+      showToast('Selesaikan semua level di mode DAY untuk membuka mode CAVE.');
+      return;
+    }
     audioEngine.ensureSfxCtx();
     audioEngine.initAmbience();
     audioEngine.sfxEnter();
@@ -754,6 +858,10 @@ function boot() {
     lobbyScreen.classList.remove('hidden');
   });
   btnModeValley.addEventListener('click', () => {
+    if (!getModeUnlocks().valley) {
+      showToast('Selesaikan minimal 1 floor di mode CAVE untuk membuka mode VALLEY.');
+      return;
+    }
     audioEngine.ensureSfxCtx();
     audioEngine.initAmbience();
     audioEngine.sfxEnter();
@@ -785,7 +893,7 @@ function boot() {
     resetConfirmBox.classList.remove('flex');
     btnAskReset.classList.remove('hidden');
     renderLobbyAndLevels();
-    showToast('Progres Survival berhasil direset.');
+    showToast('Semua progres berhasil direset.');
   });
 
   btnTestMicInline.addEventListener('click', async () => {
@@ -863,6 +971,98 @@ function boot() {
   btnToggleMic.addEventListener('click', async () => {
     if (audioEngine.state.micActive) audioEngine.stopMicrophone();
     else await audioEngine.startMicrophone();
+  });
+
+  chkFullscreen.addEventListener('change', async () => {
+    const wantFs = chkFullscreen.checked;
+    const rootEl = document.documentElement;
+    if (wantFs) {
+      const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+      if (!req) {
+        chkFullscreen.checked = false;
+        showToast('Browser ini tidak mendukung full-screen otomatis. Gunakan "Tambah ke Layar Utama".');
+        return;
+      }
+      try {
+        await req.call(rootEl);
+      } catch (err) {
+        chkFullscreen.checked = isFullscreenActive();
+        showToast('Gagal mengaktifkan mode full-screen pada browser ini.');
+      }
+    } else {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex && isFullscreenActive()) {
+        try {
+          await ex.call(document);
+        } catch (err) {
+          // Abaikan jika sudah keluar dari fullscreen
+        }
+      }
+      if (screen.orientation && screen.orientation.unlock) {
+        try { screen.orientation.unlock(); } catch (err) {}
+      }
+    }
+    syncDisplaySettingsUI();
+  });
+
+  chkLandscape.addEventListener('change', async () => {
+    const wantLand = chkLandscape.checked;
+    if (wantLand) {
+      const rootEl = document.documentElement;
+      const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+      // Android Chrome mensyaratkan full-screen sebelum mengunci orientasi lanskap
+      if (!isFullscreenActive() && req) {
+        try {
+          await req.call(rootEl);
+        } catch (err) {
+          // Lanjut mencoba lock orientasi
+        }
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        try {
+          await screen.orientation.lock('landscape');
+          syncDisplaySettingsUI();
+          handleResize();
+          showToast('Mode lanskap aktif.');
+          return;
+        } catch (err) {
+          // Fallback jika browser/iOS tidak mengizinkan lock orientasi
+        }
+      }
+      syncDisplaySettingsUI();
+      showToast('Putar ponsel ke posisi miring (lanskap) secara manual jika tidak otomatis.');
+    } else {
+      if (screen.orientation && screen.orientation.unlock) {
+        try {
+          screen.orientation.unlock();
+        } catch (err) {}
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        try {
+          await screen.orientation.lock('portrait');
+          setTimeout(() => {
+            try { screen.orientation.unlock(); } catch (e) {}
+          }, 400);
+        } catch (err) {}
+      }
+      syncDisplaySettingsUI();
+      handleResize();
+    }
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    syncDisplaySettingsUI();
+    handleResize();
+  });
+  document.addEventListener('webkitfullscreenchange', () => {
+    syncDisplaySettingsUI();
+    handleResize();
+  });
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+      syncDisplaySettingsUI();
+      handleResize();
+    }, 150);
   });
 
   sliderMaster.addEventListener('input', onVolumeInput);

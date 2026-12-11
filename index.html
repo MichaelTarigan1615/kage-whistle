@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Kage Whistle v5.0</title>
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#060b11" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Kage Whistle v5.3</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -128,7 +133,7 @@
     <span id="toastText">Pesan sistem</span>
   </div>
 
-  <!-- 1. MINIMALIST FULL-SCREEN HOMESCREEN (v5.0) -->
+  <!-- 1. MINIMALIST FULL-SCREEN HOMESCREEN (v5.3) -->
   <div id="homeScreen" class="fixed inset-0 z-30 flex flex-col items-center justify-center p-6 text-center cursor-pointer bg-gradient-to-b from-slate-950/25 via-transparent to-slate-950/65">
     <h1 class="text-5xl sm:text-7xl md:text-8xl font-extrabold tracking-[0.14em] text-white drop-shadow-[0_8px_36px_rgba(0,0,0,0.65)] mb-8 select-none">
       KAGE WHISTLE
@@ -137,7 +142,7 @@
       Click to Continue
     </p>
     <span class="fixed bottom-5 right-6 text-base sm:text-xl lg:text-2xl font-mono font-bold tracking-widest text-white/70 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] pointer-events-none select-none">
-      v5.0
+      v5.3
     </span>
   </div>
 
@@ -190,28 +195,37 @@
           <div class="w-32 h-1.5 mx-auto mb-5 rounded-full bg-gradient-to-r from-emerald-600/40 via-emerald-400/70 to-emerald-600/40"></div>
 
           <div class="flex flex-col gap-3.5">
-            <!-- 1. SURVIVAL -->
-            <button id="btnModeSurvival" type="button" class="stone-btn w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
-              <span class="text-2xl sm:text-3xl font-extrabold tracking-wider text-white">SURVIVAL</span>
+            <!-- 1. DAY -->
+            <button id="btnModeSurvival" type="button" class="stone-btn w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4">
+              <div class="flex flex-col">
+                <span class="text-2xl sm:text-3xl font-extrabold tracking-wider text-white leading-tight">DAY</span>
+                <span id="lobbyDayMeta" class="text-xs sm:text-sm font-mono font-semibold text-amber-300/90 mt-0.5">&#9733; 0/18</span>
+              </div>
               <span class="text-emerald-300 text-3xl font-bold">&rsaquo;</span>
             </button>
 
-            <!-- 2. ADVENTURE -->
+            <!-- 2. NIGHT -->
             <button id="btnPlayAdventure" type="button" class="stone-btn stone-btn-night w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
-              <span class="text-2xl sm:text-3xl font-extrabold tracking-wider text-sky-100">ADVENTURE</span>
-              <span class="text-sky-300 text-3xl font-bold">&rsaquo;</span>
+              <span id="labelModeNight" class="text-2xl sm:text-3xl font-extrabold tracking-wider text-sky-100">NIGHT</span>
+              <span id="iconModeNight" class="text-sky-300 text-3xl font-bold">&rsaquo;</span>
             </button>
 
             <!-- 3. CAVE -->
-            <button id="btnModeCave" type="button" class="stone-btn stone-btn-cave w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
-              <span class="text-2xl sm:text-3xl font-extrabold tracking-wider text-rose-100">CAVE</span>
-              <span class="text-rose-300 text-3xl font-bold">&rsaquo;</span>
+            <button id="btnModeCave" type="button" class="stone-btn stone-btn-cave w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4">
+              <div class="flex flex-col">
+                <span id="labelModeCave" class="text-2xl sm:text-3xl font-extrabold tracking-wider text-rose-100 leading-tight">CAVE</span>
+                <span id="lobbyCaveMeta" class="text-xs sm:text-sm font-mono font-semibold text-rose-200/85 mt-0.5">0/6</span>
+              </div>
+              <span id="iconModeCave" class="text-rose-300 text-3xl font-bold">&rsaquo;</span>
             </button>
 
             <!-- 4. VALLEY -->
-            <button id="btnModeValley" type="button" class="stone-btn stone-btn-valley w-full text-left rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
-              <span class="text-2xl sm:text-3xl font-extrabold tracking-wider text-cyan-100">VALLEY</span>
-              <span class="text-cyan-300 text-3xl font-bold">&rsaquo;</span>
+            <button id="btnModeValley" type="button" class="stone-btn stone-btn-valley w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4">
+              <div class="flex flex-col">
+                <span id="labelModeValley" class="text-2xl sm:text-3xl font-extrabold tracking-wider text-cyan-100 leading-tight">VALLEY</span>
+                <span id="lobbyValleyMeta" class="text-xs sm:text-sm font-mono font-semibold text-cyan-200/85 mt-0.5">0 m</span>
+              </div>
+              <span id="iconModeValley" class="text-cyan-300 text-3xl font-bold">&rsaquo;</span>
             </button>
           </div>
 
@@ -232,7 +246,7 @@
     <div class="glass-modal max-w-5xl w-full rounded-3xl p-6 sm:p-8 shadow-2xl my-auto">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <p class="text-xs font-bold uppercase tracking-widest text-emerald-300 mb-0.5">Mode Survival</p>
+          <p class="text-xs font-bold uppercase tracking-widest text-emerald-300 mb-0.5">Mode Day</p>
           <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Pilih Level</h2>
         </div>
         <div class="flex items-center gap-3">
@@ -356,6 +370,27 @@
         <button id="btnToggleMic" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition">
           <span id="micLabel">Mic Mati</span>
         </button>
+      </div>
+
+      <!-- Display Options (Fullscreen & Mobile Landscape) -->
+      <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3 mb-4 space-y-2.5">
+        <label for="chkFullscreen" class="flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <div class="text-xs sm:text-sm font-semibold text-white">Layar Penuh (Full-Screen)</div>
+            <div class="text-[11px] text-slate-400">Sembunyikan bar browser saat bermain</div>
+          </div>
+          <input id="chkFullscreen" type="checkbox" class="w-5 h-5 rounded accent-emerald-400 cursor-pointer shrink-0" />
+        </label>
+
+        <div id="mobileLandscapeRow" class="hidden pt-2.5 border-t border-white/10">
+          <label for="chkLandscape" class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs sm:text-sm font-semibold text-white">Mode Lanskap (Ponsel)</div>
+              <div class="text-[11px] text-slate-400">Putar layar ke posisi mendatar</div>
+            </div>
+            <input id="chkLandscape" type="checkbox" class="w-5 h-5 rounded accent-sky-400 cursor-pointer shrink-0" />
+          </label>
+        </div>
       </div>
 
       <!-- Volume Sliders -->

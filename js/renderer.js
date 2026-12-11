@@ -902,13 +902,13 @@ function lerpColor(c1, c2, t) {
 }
 
 function sampleValleySky(meters) {
-  // Stops: 0m Dasar Jurang, 140m Permukaan Lembah, 320m Tebing Salju, 520m Langit Bersalju, 780m Langit Aurora
+  // Stops: 0m Dasar Jurang, 280m Permukaan Lembah, 660m Tebing Salju, 1120m Langit Bersalju, 1650m Langit Aurora
   const stops = [
-    { m: 0,   top: [9, 17, 32],   mid: [18, 33, 56],   bot: [31, 56, 86] },
-    { m: 140, top: [22, 49, 82],  mid: [52, 95, 138],  bot: [118, 165, 204] },
-    { m: 320, top: [20, 56, 98],  mid: [62, 118, 168], bot: [152, 204, 236] },
-    { m: 520, top: [13, 35, 74],  mid: [38, 92, 150],  bot: [128, 192, 238] },
-    { m: 780, top: [6, 14, 34],   mid: [14, 38, 76],   bot: [42, 92, 142] }
+    { m: 0,    top: [9, 17, 32],   mid: [18, 33, 56],   bot: [31, 56, 86] },
+    { m: 280,  top: [22, 49, 82],  mid: [52, 95, 138],  bot: [118, 165, 204] },
+    { m: 660,  top: [20, 56, 98],  mid: [62, 118, 168], bot: [152, 204, 236] },
+    { m: 1120, top: [13, 35, 74],  mid: [38, 92, 150],  bot: [128, 192, 238] },
+    { m: 1650, top: [6, 14, 34],   mid: [14, 38, 76],   bot: [42, 92, 142] }
   ];
   let a = stops[0], b = stops[stops.length - 1];
   for (let i = 0; i < stops.length - 1; i++) {
@@ -952,9 +952,9 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // 2. High-altitude Stars & Aurora (480m+)
-  if (camMeters > 420) {
-    const starAlpha = Math.min(1, (camMeters - 420) / 200);
+  // 2. High-altitude Stars & Aurora (1050m+)
+  if (camMeters > 960) {
+    const starAlpha = Math.min(1, (camMeters - 960) / 280);
     for (let i = 0; i < 42; i++) {
       const sx = ((Math.sin(i * 127.1) * 43758.5453) % 1 + 1) % 1 * w;
       const sy = ((Math.sin(i * 311.7) * 43758.5453) % 1 + 1) % 1 * h * 0.72;
@@ -965,8 +965,8 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
       ctx.fill();
     }
   }
-  if (camMeters > 560) {
-    const aurAlpha = Math.min(0.42, ((camMeters - 560) / 240) * 0.42);
+  if (camMeters > 1380) {
+    const aurAlpha = Math.min(0.44, ((camMeters - 1380) / 360) * 0.44);
     const aurGrad = ctx.createLinearGradient(0, h * 0.04, w, h * 0.36);
     aurGrad.addColorStop(0, `rgba(52, 211, 153, ${aurAlpha})`);
     aurGrad.addColorStop(0.5, `rgba(56, 189, 248, ${aurAlpha * 0.9})`);
@@ -996,14 +996,14 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
   const visBot = camY + WORLD_H + 140;
 
   // 3. Background Zone Parallax Layers
-  // 3A. Permukaan Lembah (100m - 320m): distant snowy valley ridges & snow-capped pines
-  const valleyAlpha = camMeters < 70
+  // 3A. Permukaan Lembah (250m - 600m): distant snowy valley ridges & snow-capped pines
+  const valleyAlpha = camMeters < 180
     ? 0
-    : (camMeters < 140 ? (camMeters - 70) / 70 : (camMeters < 320 ? 1 : Math.max(0, 1 - (camMeters - 320) / 110)));
+    : (camMeters < 270 ? (camMeters - 180) / 90 : (camMeters < 620 ? 1 : Math.max(0, 1 - (camMeters - 620) / 150)));
   if (valleyAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = valleyAlpha;
-    const baseY = camY + WORLD_H - 90 + (camMeters - 150) * 1.4;
+    const baseY = camY + WORLD_H - 90 + (camMeters - 320) * 0.85;
     // Far snowy mountain ridge
     ctx.fillStyle = 'rgba(30, 58, 92, 0.55)';
     ctx.beginPath();
@@ -1040,10 +1040,10 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
     ctx.restore();
   }
 
-  // 3B. Tebing Salju (240m - 540m): towering icy cliff walls on left & right parallax
-  const cliffAlpha = camMeters < 220
+  // 3B. Tebing Salju (600m - 1050m): towering icy cliff walls on left & right parallax
+  const cliffAlpha = camMeters < 520
     ? 0
-    : (camMeters < 290 ? (camMeters - 220) / 70 : (camMeters < 500 ? 1 : Math.max(0, 1 - (camMeters - 500) / 100)));
+    : (camMeters < 630 ? (camMeters - 520) / 110 : (camMeters < 1050 ? 1 : Math.max(0, 1 - (camMeters - 1050) / 160)));
   if (cliffAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = cliffAlpha * 0.85;
@@ -1095,9 +1095,9 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
     ctx.restore();
   }
 
-  // 3C. Langit Bersalju (420m+): drifting soft clouds below/around player
-  if (camMeters > 380) {
-    const cloudAlpha = Math.min(0.65, ((camMeters - 380) / 140) * 0.65);
+  // 3C. Langit Bersalju (1050m+): drifting soft clouds below/around player
+  if (camMeters > 920) {
+    const cloudAlpha = Math.min(0.68, ((camMeters - 920) / 220) * 0.68);
     ctx.save();
     ctx.globalAlpha = cloudAlpha;
     const bandStep = 260;
@@ -1118,8 +1118,8 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
     ctx.restore();
   }
 
-  // 3D. Dasar Jurang (0m - 150m): dark steep canyon walls closing in near bottom
-  const chasmAlpha = Math.max(0, 1 - Math.max(0, camMeters - 90) / 80);
+  // 3D. Dasar Jurang (0m - 250m): dark steep canyon walls closing in near bottom
+  const chasmAlpha = Math.max(0, 1 - Math.max(0, camMeters - 190) / 110);
   if (chasmAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = chasmAlpha;
@@ -1162,10 +1162,10 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
 
   // 4. Altitude Zone Marker Lines (120m, 280m, 480m, 700m, 1000m...)
   const milestones = [
-    { m: 120, label: '120 m • PERMUKAAN LEMBAH' },
-    { m: 280, label: '280 m • TEBING SALJU' },
-    { m: 480, label: '480 m • LANGIT BERSALJU' },
-    { m: 750, label: '750 m • LANGIT AURORA' }
+    { m: 250,  label: '250 m • PERMUKAAN LEMBAH' },
+    { m: 600,  label: '600 m • TEBING SALJU' },
+    { m: 1050, label: '1.050 m • LANGIT BERSALJU' },
+    { m: 1600, label: '1.600 m • LANGIT AURORA' }
   ];
   ctx.save();
   ctx.font = '700 12px Inter, sans-serif';
@@ -1207,12 +1207,37 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
   const plats = state.valleyPlatforms || [];
   for (const pl of plats) {
     if (pl.y < visTop - 40 || pl.y > visBot + 40) continue;
+    if (pl.used && pl.fadeTimer <= 0) continue;
     const px = pl.curX !== undefined ? pl.curX : pl.x;
     const py = pl.y;
     const pw = pl.w;
     const ph = pl.h;
 
-    if (pl.type === 'spring') {
+    if (pl.type === 'cloud') {
+      // 1-use fragile cloud platform in Langit Bersalju
+      const alpha = pl.used ? Math.max(0, pl.fadeTimer / 0.28) : 0.92;
+      const spread = pl.used ? (1 - alpha) * 10 : 0;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(px + pw * 0.22 - spread * 0.5, py + 9, 10, 0, Math.PI * 2);
+      ctx.arc(px + pw * 0.5, py + 6 - spread * 0.3, 13, 0, Math.PI * 2);
+      ctx.arc(px + pw * 0.78 + spread * 0.5, py + 9, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(px + 2, py + 4, pw - 4, 11, 6);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(px + 1, py + 2, pw - 2, 14, 7);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (pl.type === 'spring') {
       // Glowing frost spring pad
       const gCx = px + pw * 0.5;
       const gCy = py + 6;

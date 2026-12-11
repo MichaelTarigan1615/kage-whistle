@@ -301,7 +301,7 @@ export const ADVENTURE_CONFIG = {
   isNight: true,
   isEndless: true,
   shortName: 'Rimba Malam',
-  name: 'Adventure • Rimba Malam',
+  name: 'Night • Rimba Malam',
   chunkW: 960,
   skyTop: '#030814',
   skyMid: '#0a182d',
@@ -732,10 +732,10 @@ export const CAVE_FLOORS = [
 ];
 
 export const VALLEY_ZONES = [
-  { minM: 0,   name: 'Dasar Jurang',     tag: '0–120 m' },
-  { minM: 120, name: 'Permukaan Lembah', tag: '120–280 m' },
-  { minM: 280, name: 'Tebing Salju',     tag: '280–480 m' },
-  { minM: 480, name: 'Langit Bersalju',  tag: '480 m+' }
+  { minM: 0,    name: 'Dasar Jurang',     tag: '0–250 m' },
+  { minM: 250,  name: 'Permukaan Lembah', tag: '250–600 m' },
+  { minM: 600,  name: 'Tebing Salju',     tag: '600–1.050 m' },
+  { minM: 1050, name: 'Langit Bersalju',  tag: '1.050 m+' }
 ];
 
 export function getValleyZone(meters) {

@@ -807,8 +807,11 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
             dmg: 14,
             isBurst: true
           });
-          audioEngine.sfxOrb();
+          state.lives += 1;
+          callbacks.onLivesUpdate?.(state.lives);
+          audioEngine.sfxLife();
           spawnParticles(orb.x, orb.y, '#f472b6', 16);
+          spawnParticles(p.x, p.y, '#4ade80', 12);
         } else if (orb.life <= 0) {
           state.realmParryOrbs.splice(i, 1);
         }

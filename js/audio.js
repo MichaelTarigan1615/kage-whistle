@@ -199,64 +199,69 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     startWildlifeLoop();
   }
 
-  // --- MORNING BIRDS: Bright, cheerful melodic dawn songbirds (louder) ---
+  // --- MORNING BIRDS: High-canopy dawn songbirds (3650-4550 Hz, strictly ABOVE 2800 Hz whistle band) ---
   function triggerMorningBird() {
     if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
     const actx = audio.sfxCtx;
     const now = actx.currentTime;
     const pattern = Math.floor(Math.random() * 3);
-    const baseFreq = 2500 + Math.random() * 1150;
+    // Keep strictly >= 3650 Hz so speaker playback never enters the 580-2800 Hz whistle detector
+    const baseFreq = 3700 + Math.random() * 750;
+    const hp = actx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 3350;
+    hp.connect(ambience.masterGain);
 
     if (pattern === 0) {
-      [1.0, 1.24, 1.42].forEach((mult, i) => {
-        const t0 = now + i * 0.10;
-        const dur = 0.09;
+      [1.0, 1.14, 1.26].forEach((mult, i) => {
+        const t0 = now + i * 0.085;
+        const dur = 0.072;
         const osc = actx.createOscillator();
         const gain = actx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(baseFreq * mult * 0.92, t0);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 1.20, t0 + dur * 0.65);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 0.96, t0 + dur);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * mult * 0.98, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 1.15, t0 + dur * 0.65);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 0.99, t0 + dur);
         gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(0.165, t0 + dur * 0.22);
+        gain.gain.linearRampToValueAtTime(0.095, t0 + dur * 0.22);
         gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         osc.connect(gain);
-        gain.connect(ambience.masterGain);
+        gain.connect(hp);
         osc.start(t0);
         osc.stop(t0 + dur + 0.02);
       });
     } else if (pattern === 1) {
       for (let i = 0; i < 2; i++) {
-        const t0 = now + i * 0.135;
-        const dur = 0.11;
+        const t0 = now + i * 0.115;
+        const dur = 0.085;
         const osc = actx.createOscillator();
         const gain = actx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(baseFreq * 1.08, t0);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.50, t0 + dur * 0.45);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, t0 + dur);
+        osc.frequency.setValueAtTime(baseFreq * 1.04, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.32, t0 + dur * 0.45);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.98, t0 + dur);
         gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(0.145, t0 + dur * 0.2);
+        gain.gain.linearRampToValueAtTime(0.088, t0 + dur * 0.2);
         gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         osc.connect(gain);
-        gain.connect(ambience.masterGain);
+        gain.connect(hp);
         osc.start(t0);
         osc.stop(t0 + dur + 0.02);
       }
     } else {
       for (let i = 0; i < 2; i++) {
-        const t0 = now + i * 0.18;
-        const dur = 0.095;
+        const t0 = now + i * 0.145;
+        const dur = 0.075;
         const osc = actx.createOscillator();
         const gain = actx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(baseFreq * 0.88, t0);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.36, t0 + dur);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * 0.98, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.24, t0 + dur);
         gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(0.155, t0 + dur * 0.25);
+        gain.gain.linearRampToValueAtTime(0.09, t0 + dur * 0.25);
         gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         osc.connect(gain);
-        gain.connect(ambience.masterGain);
+        gain.connect(hp);
         osc.start(t0);
         osc.stop(t0 + dur + 0.02);
       }
@@ -306,25 +311,29 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
     const actx = audio.sfxCtx;
     const now = actx.currentTime;
-    // Distinct warm descending midday cuckoo / jungle bird ("ku-uu")
+    // Warm midday jungle dove ("tekukur / ku-uu") strictly BELOW 580 Hz whistle floor
     const calls = [
-      { delay: 0.0, dur: 0.16, f1: 1850, f2: 1620, vol: 0.135 },
-      { delay: 0.24, dur: 0.22, f1: 1520, f2: 1280, vol: 0.125 }
+      { delay: 0.0, dur: 0.18, f1: 465, f2: 410, vol: 0.115 },
+      { delay: 0.25, dur: 0.26, f1: 420, f2: 350, vol: 0.11 }
     ];
     for (const c of calls) {
       const t0 = now + c.delay;
       const osc = actx.createOscillator();
+      const lp = actx.createBiquadFilter();
       const gain = actx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(c.f1, t0);
       osc.frequency.exponentialRampToValueAtTime(c.f2, t0 + c.dur);
+      lp.type = 'lowpass';
+      lp.frequency.value = 520;
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(c.vol, t0 + 0.03);
+      gain.gain.linearRampToValueAtTime(c.vol, t0 + 0.035);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + c.dur);
-      osc.connect(gain);
+      osc.connect(lp);
+      lp.connect(gain);
       gain.connect(ambience.masterGain);
       osc.start(t0);
-      osc.stop(t0 + c.dur + 0.02);
+      osc.stop(t0 + c.dur + 0.03);
     }
   }
 
@@ -531,7 +540,7 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
       if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
       const actx = audio.sfxCtx;
       const now = actx.currentTime;
-      const notes = [1318.5, 1567.98, 1760.0, 2093.0, 2349.32, 2637.02];
+      const notes = [3135.96, 3520.0, 3951.07, 4186.01, 4698.63];
       const count = 1 + Math.floor(Math.random() * 2);
       for (let i = 0; i < count; i++) {
         const t0 = now + i * (0.22 + Math.random() * 0.18);
@@ -595,36 +604,201 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     ambience.nextWolfAt = nowMs + 7500;
     ambience.nextWaterDropAt = nowMs + 650;
     ambience.nextBatAt = nowMs + 1900;
-    function triggerRealmPulse() {
+    // --- 3 DISTINCT MODE REALM BOSS BACKSOUNDS (all filtered <= 530 Hz so whistle detector is never triggered) ---
+    let heliosStep = 0;
+    function triggerHeliosTheme() {
       if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
       const actx = audio.sfxCtx;
       const now = actx.currentTime;
-      // Deep solar-eclipse battle pulse + celestial fifth overtone
-      const notes = [110, 130.81, 146.83, 123.47];
-      const base = notes[Math.floor(Math.random() * notes.length)];
-      const o1 = actx.createOscillator();
-      const o2 = actx.createOscillator();
-      const flt = actx.createBiquadFilter();
-      const g = actx.createGain();
-      o1.type = 'sawtooth';
-      o2.type = 'triangle';
-      o1.frequency.setValueAtTime(base, now);
-      o2.frequency.setValueAtTime(base * 1.5, now);
-      flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(280, now);
-      flt.frequency.exponentialRampToValueAtTime(620, now + 0.35);
-      flt.frequency.exponentialRampToValueAtTime(220, now + 1.35);
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.075, now + 0.14);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
-      o1.connect(flt);
-      o2.connect(flt);
-      flt.connect(g);
-      g.connect(ambience.masterGain);
-      o1.start(now);
-      o2.start(now);
-      o1.stop(now + 1.5);
-      o2.stop(now + 1.5);
+      // Heroic Dawn Temple March: warm brassy fifths + steady war-drum thump
+      const prog = [146.83, 174.61, 196.00, 220.00, 196.00, 164.81];
+      const base = prog[heliosStep % prog.length];
+      heliosStep++;
+
+      // Warm brass horn chord (root + fifth)
+      [1.0, 1.498].forEach((mult, idx) => {
+        const osc = actx.createOscillator();
+        const flt = actx.createBiquadFilter();
+        const g = actx.createGain();
+        osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(base * mult, now);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(340, now);
+        flt.frequency.exponentialRampToValueAtTime(510, now + 0.22);
+        flt.frequency.exponentialRampToValueAtTime(280, now + 0.95);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.068 : 0.052, now + 0.07);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.98);
+        osc.connect(flt);
+        flt.connect(g);
+        g.connect(ambience.masterGain);
+        osc.start(now);
+        osc.stop(now + 1.02);
+      });
+
+      // Marching low temple drum beat (two pulses)
+      [0, 0.48].forEach((delay, i) => {
+        const t0 = now + delay;
+        const kick = actx.createOscillator();
+        const kg = actx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(i === 0 ? 115 : 92, t0);
+        kick.frequency.exponentialRampToValueAtTime(44, t0 + 0.16);
+        kg.gain.setValueAtTime(0.0001, t0);
+        kg.gain.linearRampToValueAtTime(i === 0 ? 0.14 : 0.09, t0 + 0.012);
+        kg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.20);
+        kick.connect(kg);
+        kg.connect(ambience.masterGain);
+        kick.start(t0);
+        kick.stop(t0 + 0.22);
+      });
+    }
+
+    let apolloStep = 0;
+    function triggerApolloTheme() {
+      if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
+      const actx = audio.sfxCtx;
+      const now = actx.currentTime;
+      // Regal Celestial Mirror Garden: graceful rapid golden lyre arpeggios + tense twilight bass
+      const motifs = [
+        [246.94, 293.66, 369.99, 440.00], // Bm7 celestial
+        [261.63, 329.63, 392.00, 493.88], // Cmaj7 shimmer
+        [220.00, 261.63, 329.63, 440.00], // Am9
+        [246.94, 311.13, 369.99, 466.16]  // B7 tension
+      ];
+      const notes = motifs[apolloStep % motifs.length];
+      apolloStep++;
+
+      // Warm twilight bass pad
+      const pad = actx.createOscillator();
+      const padFlt = actx.createBiquadFilter();
+      const padG = actx.createGain();
+      pad.type = 'triangle';
+      pad.frequency.setValueAtTime(notes[0] * 0.5, now);
+      padFlt.type = 'lowpass';
+      padFlt.frequency.value = 320;
+      padG.gain.setValueAtTime(0.0001, now);
+      padG.gain.linearRampToValueAtTime(0.085, now + 0.12);
+      padG.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+      pad.connect(padFlt);
+      padFlt.connect(padG);
+      padG.connect(ambience.masterGain);
+      pad.start(now);
+      pad.stop(now + 1.08);
+
+      // Plucked celestial lyre arpeggio (lowpass <= 520 Hz so zero leakage into whistle band)
+      notes.forEach((f, i) => {
+        const t0 = now + i * 0.16;
+        const osc = actx.createOscillator();
+        const flt = actx.createBiquadFilter();
+        const g = actx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t0);
+        flt.type = 'lowpass';
+        flt.frequency.value = 515;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.082, t0 + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+        osc.connect(flt);
+        flt.connect(g);
+        g.connect(ambience.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.45);
+      });
+    }
+
+    let luminousStep = 0;
+    function triggerLuminousTheme() {
+      if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
+      const actx = audio.sfxCtx;
+      const now = actx.currentTime;
+      luminousStep++;
+
+      // 1. Ominous detuned abyssal tritone/minor-2nd dread swell (C2 + F#2 + C#3)
+      const dreadChords = [
+        [65.41, 92.50, 138.59],  // C2 + F#2 (tritone) + C#3 (minor 2nd clash)
+        [61.74, 87.31, 130.81],  // B1 + F2 + C3
+        [58.27, 82.41, 123.47]   // Bb1 + E2 + B2
+      ];
+      const chord = dreadChords[luminousStep % dreadChords.length];
+      chord.forEach((f, idx) => {
+        const osc = actx.createOscillator();
+        const lfo = actx.createOscillator();
+        const lfoG = actx.createGain();
+        const flt = actx.createBiquadFilter();
+        const g = actx.createGain();
+
+        osc.type = idx === 0 ? 'sawtooth' : 'sawtooth';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.96, now + 1.55);
+
+        // Unsettling slow pitch wobble
+        lfo.frequency.value = 2.8 + idx * 1.1;
+        lfoG.gain.value = 2.6;
+        lfo.connect(lfoG);
+        lfoG.connect(osc.frequency);
+
+        flt.type = 'lowpass';
+        flt.Q.value = 4.2;
+        flt.frequency.setValueAtTime(140, now);
+        flt.frequency.exponentialRampToValueAtTime(340, now + 0.65);
+        flt.frequency.exponentialRampToValueAtTime(120, now + 1.6);
+
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.088 : 0.055, now + 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.65);
+
+        osc.connect(flt);
+        flt.connect(g);
+        g.connect(ambience.masterGain);
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + 1.7);
+        lfo.stop(now + 1.7);
+      });
+
+      // 2. Heavy doom-heartbeat double sub-thud
+      [0.0, 0.27].forEach((delay, i) => {
+        const t0 = now + delay;
+        const sub = actx.createOscillator();
+        const sg = actx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(i === 0 ? 74 : 62, t0);
+        sub.frequency.exponentialRampToValueAtTime(30, t0 + 0.24);
+        sg.gain.setValueAtTime(0.0001, t0);
+        sg.gain.linearRampToValueAtTime(i === 0 ? 0.20 : 0.14, t0 + 0.015);
+        sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+        sub.connect(sg);
+        sg.connect(ambience.masterGain);
+        sub.start(t0);
+        sub.stop(t0 + 0.30);
+      });
+
+      // 3. Occasional eerie void groan (every 2nd cycle)
+      if (luminousStep % 2 === 0) {
+        const dur = 1.25;
+        const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * dur), actx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) {
+          const env = Math.sin((i / d.length) * Math.PI);
+          d[i] = (Math.random() * 2 - 1) * env * 0.9;
+        }
+        const src = actx.createBufferSource();
+        src.buffer = buf;
+        const bp = actx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 6.5;
+        bp.frequency.setValueAtTime(310, now + 0.2);
+        bp.frequency.exponentialRampToValueAtTime(115, now + 0.2 + dur);
+        const ng = actx.createGain();
+        ng.gain.setValueAtTime(0.0001, now + 0.2);
+        ng.gain.linearRampToValueAtTime(0.095, now + 0.55);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.2 + dur);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(ambience.masterGain);
+        src.start(now + 0.2);
+      }
     }
 
     ambience.nextIceChimeAt = nowMs + 900;
@@ -679,10 +853,20 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
           triggerSnowGust();
           ambience.nextSnowGustAt = t + 4200 + Math.random() * 3400;
         }
-      } else if (ambience.timeOfDay === 'realm') {
+      } else if (ambience.timeOfDay === 'realm_helios' || ambience.timeOfDay === 'realm') {
         if (t >= ambience.nextRealmPulseAt) {
-          triggerRealmPulse();
-          ambience.nextRealmPulseAt = t + 1450 + Math.random() * 550;
+          triggerHeliosTheme();
+          ambience.nextRealmPulseAt = t + 980;
+        }
+      } else if (ambience.timeOfDay === 'realm_apollo') {
+        if (t >= ambience.nextRealmPulseAt) {
+          triggerApolloTheme();
+          ambience.nextRealmPulseAt = t + 860;
+        }
+      } else if (ambience.timeOfDay === 'realm_luminous') {
+        if (t >= ambience.nextRealmPulseAt) {
+          triggerLuminousTheme();
+          ambience.nextRealmPulseAt = t + 1320;
         }
       }
     }, 220);
@@ -707,10 +891,20 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
       ambience.windFilter.frequency.setTargetAtTime(760, now, 0.35);
       ambience.windGain.gain.setTargetAtTime(0.072, now, 0.25);
       ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
-    } else if (ambience.timeOfDay === 'realm') {
-      // Arena Boss Matahari (Realm): angin kosmik gerhana rendah + denyut musik boss
-      ambience.windFilter.frequency.setTargetAtTime(260, now, 0.35);
-      ambience.windGain.gain.setTargetAtTime(0.055, now, 0.25);
+    } else if (ambience.timeOfDay === 'realm_helios' || ambience.timeOfDay === 'realm') {
+      // Helios: angin fajar hangat kuil marmer + mars heroik
+      ambience.windFilter.frequency.setTargetAtTime(420, now, 0.35);
+      ambience.windGain.gain.setTargetAtTime(0.048, now, 0.25);
+      ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
+    } else if (ambience.timeOfDay === 'realm_apollo') {
+      // Apollo: hembusan langit senja tipis + arpeggio lira langit
+      ambience.windFilter.frequency.setTargetAtTime(340, now, 0.35);
+      ambience.windGain.gain.setTargetAtTime(0.036, now, 0.25);
+      ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
+    } else if (ambience.timeOfDay === 'realm_luminous') {
+      // Luminous: gemuruh hampa gerhana sangat rendah & mencekam
+      ambience.windFilter.frequency.setTargetAtTime(155, now, 0.35);
+      ambience.windGain.gain.setTargetAtTime(0.095, now, 0.25);
       ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
     } else if (ambience.timeOfDay === 'noon') {
       // Siang hari: hembusan angin hangat tipis + tonggeret + burung siang
@@ -734,7 +928,7 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false }
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
       });
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       audio.ctx = new AudioCtx();
@@ -896,6 +1090,15 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
         peakBin = b;
       }
     }
+    // Reject pure high-frequency ambient chirps (> 3200 Hz) if human speech band is weaker
+    const hiMinB = Math.min(maxBin, Math.floor(3200 / binHz));
+    const hiMaxB = Math.min(maxBin, Math.floor(6000 / binHz));
+    let hiPeakDb = -160;
+    for (let b = hiMinB; b <= hiMaxB; b++) {
+      if (freq[b] > hiPeakDb) hiPeakDb = freq[b];
+    }
+    if (hiPeakDb > peakDb + 3) return 'none';
+
     const peakHz = peakBin * binHz;
     if (rms >= liftThresh || (peakHz >= 540 && rms >= glideThresh * 1.25)) {
       return 'lift';

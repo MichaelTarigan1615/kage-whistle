@@ -1,7 +1,7 @@
 // js/main.js — Entry Point Kage Whistle v4.0: Homescreen, Lobby Bersih, Panduan Per-Level, Survival 6 Level & Endless Adventure
 
-import { LEVELS, CAVE_FLOORS } from './levels.js';
-import { loadProgress, saveProgress, createDefaultProgress } from './storage.js';
+import { LEVELS, CAVE_FLOORS, REALM_BOSSES } from './levels.js';
+import { loadProgress, saveProgress, createEmptyProfile, getActiveProfile } from './storage.js';
 import { createAudioEngine } from './audio.js';
 import { createGameEngine, formatTime } from './game.js';
 
@@ -28,6 +28,10 @@ function boot() {
   const hudTimerWrap = document.getElementById('hudTimerWrap');
   const hudValleyAltWrap = document.getElementById('hudValleyAltWrap');
   const hudValleyHeight = document.getElementById('hudValleyHeight');
+  const hudBossWrap = document.getElementById('hudBossWrap');
+  const hudBossName = document.getElementById('hudBossName');
+  const hudBossPhase = document.getElementById('hudBossPhase');
+  const hudBossHpBar = document.getElementById('hudBossHpBar');
   const hudScore = document.getElementById('hudScore');
   const hudOrbsProgress = document.getElementById('hudOrbsProgress');
   const hudTimer = document.getElementById('hudTimer');
@@ -58,6 +62,15 @@ function boot() {
   const lobbyDayMeta = document.getElementById('lobbyDayMeta');
   const lobbyCaveMeta = document.getElementById('lobbyCaveMeta');
   const lobbyValleyMeta = document.getElementById('lobbyValleyMeta');
+  const babyModeLobbyBadge = document.getElementById('babyModeLobbyBadge');
+  const btnModeRealm = document.getElementById('btnModeRealm');
+  const labelModeRealm = document.getElementById('labelModeRealm');
+  const lobbyRealmMeta = document.getElementById('lobbyRealmMeta');
+  const iconModeRealm = document.getElementById('iconModeRealm');
+  const realmModal = document.getElementById('realmModal');
+  const btnCloseRealm = document.getElementById('btnCloseRealm');
+  const realmBossGrid = document.getElementById('realmBossGrid');
+  const realmProgressReadout = document.getElementById('realmProgressReadout');
   const levelCardsGrid = document.getElementById('levelCardsGrid');
   const survivalStarsReadout = document.getElementById('survivalStarsReadout');
   const btnAskReset = document.getElementById('btnAskReset');
@@ -81,6 +94,7 @@ function boot() {
   const btnStartMic = document.getElementById('btnStartMic');
   const btnStartStage = document.getElementById('btnStartStage');
   const whistleTestBox = document.getElementById('whistleTestBox');
+  const whistleTestTitle = document.getElementById('whistleTestTitle');
   const whistleTestStatus = document.getElementById('whistleTestStatus');
   const whistleTestBar = document.getElementById('whistleTestBar');
   const btnTestMicInline = document.getElementById('btnTestMicInline');
@@ -88,6 +102,7 @@ function boot() {
   const btnToggleMic = document.getElementById('btnToggleMic');
   const micDot = document.getElementById('micDot');
   const micLabel = document.getElementById('micLabel');
+  const chkBabyMode = document.getElementById('chkBabyMode');
   const chkFullscreen = document.getElementById('chkFullscreen');
   const mobileLandscapeRow = document.getElementById('mobileLandscapeRow');
   const chkLandscape = document.getElementById('chkLandscape');
@@ -168,26 +183,41 @@ function boot() {
 
   let caveRunActive = false;
 
+  function isBabyMode() {
+    return Boolean(progress.settings && progress.settings.babyMode);
+  }
+
+  function activeProfile() {
+    return getActiveProfile(progress);
+  }
+
   function resetCaveProgress() {
     caveRunActive = false;
-    progress.caveFloors = CAVE_FLOORS.map((_, i) => ({
+    const prof = activeProfile();
+    prof.caveFloors = CAVE_FLOORS.map((_, i) => ({
       unlocked: i === 0,
       cleared: false,
-      everCleared: Boolean(progress.caveFloors[i] && progress.caveFloors[i].everCleared)
+      everCleared: Boolean(prof.caveFloors[i] && prof.caveFloors[i].everCleared)
     }));
     game.state.lives = 3;
     game.state.caveFloorIndex = 0;
   }
 
   function getModeUnlocks() {
-    const dayClearedAny = progress.levels.some(lv => lv.stars >= 1);
-    const dayClearedAll = progress.levels.every(lv => lv.stars >= 1);
-    const caveClearedAny = progress.caveFloors.some(fl => Boolean(fl.everCleared));
+    const prof = activeProfile();
+    const dayClearedAny = prof.levels.some(lv => lv.stars >= 1);
+    const dayClearedAll = prof.levels.every(lv => lv.stars >= 1);
+    const caveClearedAny = prof.caveFloors.some(fl => Boolean(fl.everCleared));
+    const totalStars = prof.levels.reduce((sum, lv) => sum + (lv.stars || 0), 0);
+    const caveClearedAll = prof.caveFloors.every(fl => Boolean(fl.everCleared));
+    const valleyBest = prof.valleyBestHeight || 0;
+    const realmUnlocked = !isBabyMode() && totalStars >= LEVELS.length * 3 && caveClearedAll && valleyBest >= 1000;
     return {
       day: true,
       night: dayClearedAny,
       cave: dayClearedAll,
-      valley: caveClearedAny
+      valley: caveClearedAny,
+      realm: realmUnlocked
     };
   }
 
@@ -232,6 +262,26 @@ function boot() {
       lobbyValleyMeta.className = 'text-xs sm:text-sm font-mono font-semibold text-slate-500 mt-0.5';
       iconModeValley.className = 'text-slate-500 text-xl';
       iconModeValley.innerHTML = '&#128274;';
+    }
+
+    const baby = isBabyMode();
+    babyModeLobbyBadge.classList.toggle('hidden', !baby);
+    btnModeRealm.classList.toggle('hidden', baby);
+
+    if (!baby) {
+      if (u.realm) {
+        btnModeRealm.className = 'stone-btn stone-btn-realm w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4';
+        labelModeRealm.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-amber-100 leading-tight';
+        lobbyRealmMeta.className = 'text-xs sm:text-sm font-mono font-semibold text-amber-200/85 mt-0.5';
+        iconModeRealm.className = 'text-amber-300 text-3xl font-bold';
+        iconModeRealm.innerHTML = '&rsaquo;';
+      } else {
+        btnModeRealm.className = 'stone-btn-locked w-full text-left rounded-2xl px-6 py-4 flex items-center justify-between gap-4';
+        labelModeRealm.className = 'text-2xl sm:text-3xl font-extrabold tracking-wider text-slate-400 leading-tight';
+        lobbyRealmMeta.className = 'text-xs sm:text-sm font-mono font-semibold text-slate-500 mt-0.5';
+        iconModeRealm.className = 'text-slate-500 text-xl';
+        iconModeRealm.innerHTML = '&#128274;';
+      }
     }
   }
 
@@ -280,17 +330,17 @@ function boot() {
         if (zone === 'glide') {
           whistleTestBar.style.width = '58%';
           whistleTestBar.className = 'h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-100';
-          whistleTestStatus.textContent = 'Siulan Normal (Meluncur)';
+          whistleTestStatus.textContent = isBabyMode() ? 'Suara Normal (Meluncur)' : 'Siulan Normal (Meluncur)';
           whistleTestStatus.className = 'text-xs font-semibold text-emerald-300';
         } else if (zone === 'lift') {
           whistleTestBar.style.width = '100%';
           whistleTestBar.className = 'h-full bg-gradient-to-r from-indigo-400 to-sky-300 rounded-full transition-all duration-100';
-          whistleTestStatus.textContent = 'Siulan Tinggi (Melayang)';
+          whistleTestStatus.textContent = isBabyMode() ? 'Suara Kencang (Melayang)' : 'Siulan Tinggi (Melayang)';
           whistleTestStatus.className = 'text-xs font-semibold text-indigo-300';
         } else if (audioEngine.state.micActive) {
           whistleTestBar.style.width = '8%';
           whistleTestBar.className = 'h-full bg-white/20 rounded-full transition-all duration-150';
-          whistleTestStatus.textContent = 'Mic aktif — coba bersiul...';
+          whistleTestStatus.textContent = isBabyMode() ? 'Mic aktif — coba bersuara...' : 'Mic aktif — coba bersiul...';
           whistleTestStatus.className = 'text-xs text-slate-300';
         }
       }
@@ -325,6 +375,7 @@ function boot() {
         hudLivesWrap.classList.add('hidden');
         hudValleyWrap.classList.add('hidden');
         hudValleyAltWrap.classList.add('hidden');
+        hudBossWrap.classList.add('hidden');
         hudTimerWrap.classList.toggle('hidden', isAdv);
         hudOrbsWrap.classList.toggle('hidden', isAdv);
         hudOrbsDivider.classList.toggle('hidden', isAdv);
@@ -369,6 +420,7 @@ function boot() {
         hudLivesWrap.classList.remove('hidden');
         hudValleyWrap.classList.add('hidden');
         hudValleyAltWrap.classList.add('hidden');
+        hudBossWrap.classList.add('hidden');
         hudCenterPill.classList.add('hidden');
         renderLivesUI(lives);
         levelNameFooter.textContent = floor.name;
@@ -394,6 +446,7 @@ function boot() {
         hudOrbsWrap.classList.add('hidden');
         hudOrbsDivider.classList.add('hidden');
         hudTimerWrap.classList.add('hidden');
+        hudBossWrap.classList.add('hidden');
         hudValleyAltWrap.classList.remove('hidden');
         hudValleyHeight.textContent = '0 m';
         hudCenterPill.classList.remove('hidden');
@@ -408,6 +461,36 @@ function boot() {
       },
       onValleyGameOver(meta) {
         showOverlay('valley_gameover', meta);
+      },
+      onRealmLoaded(info) {
+        hudLevel.textContent = 'REALM';
+        hudEnergyWrap.classList.add('hidden');
+        hudAdventureBadge.classList.add('hidden');
+        hudValleyWrap.classList.add('hidden');
+        hudLivesWrap.classList.remove('hidden');
+        renderLivesUI(info.lives);
+        hudOrbsWrap.classList.add('hidden');
+        hudOrbsDivider.classList.add('hidden');
+        hudTimerWrap.classList.add('hidden');
+        hudValleyAltWrap.classList.add('hidden');
+        hudBossWrap.classList.remove('hidden');
+        hudBossName.textContent = `${info.boss.name} (${info.boss.difficulty})`;
+        hudBossPhase.textContent = 'FASE 1';
+        hudBossHpBar.style.width = '100%';
+        hudCenterPill.classList.remove('hidden');
+        levelNameFooter.textContent = `Realm • ${info.boss.name} (${info.boss.difficulty})`;
+        handleResize();
+      },
+      onRealmBossHpUpdate(hp, maxHp, phase) {
+        const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
+        hudBossHpBar.style.width = `${pct}%`;
+        hudBossPhase.textContent = phase === 2 ? 'FASE 2 • AMUK' : 'FASE 1';
+      },
+      onRealmVictory(meta) {
+        showOverlay('realm_victory', meta);
+      },
+      onRealmDefeat(meta) {
+        showOverlay('realm_defeat', meta);
       }
     }
   });
@@ -467,6 +550,29 @@ function boot() {
 
         btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Floor 1' : 'Mulai & Aktifkan Mikrofon';
         btnStartStage.textContent = 'Kembali';
+      } else if (game.state.playType === 'realm') {
+        const b = REALM_BOSSES[game.state.realmBossIdx] || REALM_BOSSES[0];
+        overlayBadge.textContent = `Mode Realm • ${b.difficulty}`;
+        overlayTitle.textContent = `${b.name} — ${b.title}`;
+        overlayDesc.classList.add('hidden');
+        levelGuideDetails.classList.remove('hidden');
+
+        guideZoneTag.textContent = `Pertarungan Boss • ${b.maxHp} HP • 2 Fase`;
+        guideZoneTag.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-200 border border-amber-400/35';
+
+        guideBox1Title.textContent = 'Cara Bertarung';
+        guideBox1Title.className = 'text-[11px] font-bold uppercase tracking-wider text-sky-300 mb-1';
+        guideWinText.textContent = 'Saat kamu bersiul (meluncur atau melayang), karakter menembakkan Peluru Gema otomatis ke arah Boss. Hindari proyektil & sinar matahari dengan 5 nyawa.';
+
+        guideBox2Title.textContent = 'Tips Arena Boss';
+        guideBox2Title.className = 'text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1.5';
+        guideStarsList.innerHTML = [
+          `<div class="flex items-center gap-2"><span class="text-pink-300">&#9679;</span><span>Sentuh <strong>Orb Gema Merah Muda</strong> untuk tembakan ledakan besar!</span></div>`,
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9888;</span><span>Waspadai garis peringatan sinar sebelum laser menembak &amp; amukan <strong>Fase 2</strong> di 50% HP.</span></div>`
+        ].join('');
+
+        btnStartMic.textContent = audioEngine.state.micActive ? `Lawan ${b.name}` : 'Mulai & Aktifkan Mikrofon';
+        btnStartStage.textContent = 'Pilih Boss Lain';
       } else if (game.state.playType === 'valley') {
         overlayBadge.textContent = 'Mode Valley • Lembah Salju';
         overlayTitle.textContent = 'Lembah Salju';
@@ -485,7 +591,7 @@ function boot() {
         guideStarsList.innerHTML = [
           `<div class="flex items-center gap-2"><span class="text-cyan-300">&#8593;</span><span>Raih <strong>ketinggian setinggi mungkin</strong> melintasi 4 zona salju hingga langit.</span></div>`,
           `<div class="flex items-center gap-2"><span class="text-sky-300">&#9670;</span><span>Pijak <strong>Bantalan Es</strong> untuk lompatan tinggi; di zona Langit, <strong>Awan</strong> hanya bisa dipijak 1 kali.</span></div>`,
-          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span>Rekor terbaikmu saat ini: <strong>${formatMeters(progress.valleyBestHeight || 0)}</strong>.</span></div>`
+          `<div class="flex items-center gap-2"><span class="text-amber-300">&#9733;</span><span>Rekor terbaikmu saat ini: <strong>${formatMeters(activeProfile().valleyBestHeight || 0)}</strong>.</span></div>`
         ].join('');
 
         btnStartMic.textContent = audioEngine.state.micActive ? 'Mulai Mendaki' : 'Mulai & Aktifkan Mikrofon';
@@ -527,9 +633,10 @@ function boot() {
         btnStartStage.textContent = 'Pilih Level Lain';
       }
 
+      whistleTestTitle.textContent = isBabyMode() ? 'Coba bersuara sekarang' : 'Coba bersiul sekarang';
       if (audioEngine.state.micActive) {
         btnTestMicInline.classList.add('hidden');
-        whistleTestStatus.textContent = 'Mic aktif — coba bersiul...';
+        whistleTestStatus.textContent = isBabyMode() ? 'Mic aktif — coba bersuara...' : 'Mic aktif — coba bersiul...';
       } else {
         btnTestMicInline.classList.remove('hidden');
         whistleTestStatus.textContent = 'Aktifkan mic untuk tes';
@@ -576,6 +683,18 @@ function boot() {
       overlayDesc.innerHTML = `Zona tertinggi: <strong>${meta.zoneName}</strong> &bull; Rekor terbaik: <strong>${formatMeters(meta.bestHeight)}</strong>.`;
       btnStartMic.textContent = 'Coba Lagi';
       btnStartStage.textContent = 'Kembali ke Lobby';
+    } else if (type === 'realm_victory' && meta) {
+      overlayBadge.textContent = `Boss ${meta.boss.difficulty} Dikalahkan!`;
+      overlayTitle.textContent = `${meta.boss.name} Tumbang!`;
+      overlayDesc.innerHTML = `Kamu menaklukkan <strong>${meta.boss.name}</strong> dalam waktu <strong>${formatTime(meta.elapsed)}</strong> dengan sisa <strong>${meta.livesLeft} nyawa</strong>!`;
+      btnStartMic.textContent = 'Tantang Lagi';
+      btnStartStage.textContent = 'Pilih Boss Lain';
+    } else if (type === 'realm_defeat' && meta) {
+      overlayBadge.textContent = `Mode Realm • ${meta.boss.difficulty}`;
+      overlayTitle.textContent = `Tumbang oleh ${meta.boss.name}`;
+      overlayDesc.innerHTML = `Sisa HP <strong>${meta.boss.name}</strong> tinggal <strong>${meta.hpLeft}%</strong>. Pelajari pola sinarnya dan coba lagi!`;
+      btnStartMic.textContent = 'Coba Lagi';
+      btnStartStage.textContent = 'Pilih Boss Lain';
     }
   }
 
@@ -586,14 +705,15 @@ function boot() {
   function renderLobbyAndLevels() {
     applyLobbyModeLockUI();
     let totalStars = 0;
-    progress.levels.forEach(lv => { totalStars += lv.stars; });
+    const prof = activeProfile();
+    prof.levels.forEach(lv => { totalStars += lv.stars; });
     const starsStr = `${totalStars} / ${LEVELS.length * 3}`;
     survivalStarsReadout.textContent = starsStr;
     lobbyDayMeta.innerHTML = `&#9733; ${totalStars}/${LEVELS.length * 3}`;
 
     levelCardsGrid.innerHTML = '';
     LEVELS.forEach((tpl, idx) => {
-      const data = progress.levels[idx];
+      const data = prof.levels[idx];
       const unlocked = data.unlocked;
       const isNoon = tpl.timeOfDay === 'noon';
       const card = document.createElement('button');
@@ -645,14 +765,14 @@ function boot() {
 
     // Render 6 Floor Mode Cave: hanya Floor 1 yang dapat dipilih (Floor 2-6 terkunci), tampilkan status pernah diselesaikan saja
     let everClearedCount = 0;
-    progress.caveFloors.forEach(fl => { if (fl.everCleared) everClearedCount++; });
+    prof.caveFloors.forEach(fl => { if (fl.everCleared) everClearedCount++; });
     caveProgressReadout.textContent = `${everClearedCount} / ${CAVE_FLOORS.length} Selesai`;
     lobbyCaveMeta.textContent = `${everClearedCount}/${CAVE_FLOORS.length}`;
-    lobbyValleyMeta.textContent = formatMeters(progress.valleyBestHeight || 0);
+    lobbyValleyMeta.textContent = formatMeters(activeProfile().valleyBestHeight || 0);
 
     caveFloorsGrid.innerHTML = '';
     CAVE_FLOORS.forEach((fl, idx) => {
-      const data = progress.caveFloors[idx];
+      const data = prof.caveFloors[idx];
       const canStart = idx === 0;
       const card = document.createElement('button');
       card.type = 'button';
@@ -693,6 +813,55 @@ function boot() {
       }
       caveFloorsGrid.appendChild(card);
     });
+
+    // Render 3 Boss Mode Realm (Mode Normal only)
+    const realmList = (progress.normal && progress.normal.realmBosses) || [{ cleared: false }, { cleared: false }, { cleared: false }];
+    let bossesCleared = 0;
+    realmList.forEach(b => { if (b.cleared) bossesCleared++; });
+    lobbyRealmMeta.textContent = `${bossesCleared}/${REALM_BOSSES.length} Boss`;
+    realmProgressReadout.textContent = `${bossesCleared} / ${REALM_BOSSES.length} Dikalahkan`;
+
+    realmBossGrid.innerHTML = '';
+    REALM_BOSSES.forEach((boss, idx) => {
+      const bData = realmList[idx] || { cleared: false };
+      const diffCls = boss.diffColor === 'emerald'
+        ? 'bg-emerald-400/20 text-emerald-200 border-emerald-400/35'
+        : (boss.diffColor === 'amber'
+          ? 'bg-amber-400/20 text-amber-200 border-amber-400/35'
+          : 'bg-rose-400/20 text-rose-200 border-rose-400/35');
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'text-left rounded-2xl p-5 sm:p-6 border border-amber-400/25 bg-white/5 hover:bg-white/10 hover:border-amber-300/70 transition flex flex-col justify-between gap-4 cursor-pointer shadow-lg';
+      card.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${diffCls}">${boss.difficulty}</span>
+            ${bData.cleared
+              ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/35">&#10003; Dikalahkan</span>'
+              : '<span class="text-xs font-mono text-slate-400">HP ${boss.maxHp}</span>'}
+          </div>
+          <div class="text-2xl font-extrabold text-white tracking-wide">${boss.name}</div>
+          <div class="text-xs font-semibold text-amber-200/80 mb-2">${boss.title}</div>
+          <p class="text-xs text-slate-300 leading-relaxed">${boss.desc}</p>
+        </div>
+        <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs sm:text-sm">
+          <span class="text-slate-400 font-mono">5 Nyawa &bull; 2 Fase</span>
+          <span class="text-amber-300 font-bold">Tantang &rsaquo;</span>
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        audioEngine.ensureSfxCtx();
+        audioEngine.initAmbience();
+        audioEngine.sfxEnter();
+        realmModal.classList.add('hidden');
+        lobbyScreen.classList.add('hidden');
+        inGameHud.classList.remove('hidden');
+        game.loadRealmBoss(idx);
+        showOverlay('level_guide');
+      });
+      realmBossGrid.appendChild(card);
+    });
   }
 
   function openLobby() {
@@ -702,6 +871,7 @@ function boot() {
     settingsModal.classList.add('hidden');
     survivalModal.classList.add('hidden');
     caveModal.classList.add('hidden');
+    realmModal.classList.add('hidden');
     homeScreen.classList.add('hidden');
     loadingScreen.classList.add('hidden');
     inGameHud.classList.add('hidden');
@@ -761,6 +931,9 @@ function boot() {
     valBgm.textContent = `${bPct}%`;
     valSfx.textContent = `${xPct}%`;
     audioEngine.setVolumes(s);
+    const baby = Boolean(s.babyMode);
+    chkBabyMode.checked = baby;
+    audioEngine.setBabyMode(baby);
   }
 
   function openSettingsModal() {
@@ -792,6 +965,7 @@ function boot() {
 
   function onVolumeInput() {
     progress.settings = {
+      ...progress.settings,
       master: Number(sliderMaster.value) / 100,
       bgm: Number(sliderBgm.value) / 100,
       sfx: Number(sliderSfx.value) / 100
@@ -873,6 +1047,46 @@ function boot() {
     showOverlay('level_guide');
   });
 
+  btnModeRealm.addEventListener('click', () => {
+    if (isBabyMode()) {
+      showToast('Mode REALM hanya tersedia di Mode Normal.');
+      return;
+    }
+    if (!getModeUnlocks().realm) {
+      showToast('Buka REALM: 18/18 DAY, 6/6 CAVE, & 1.000 m VALLEY.');
+      return;
+    }
+    audioEngine.ensureSfxCtx();
+    audioEngine.initAmbience();
+    audioEngine.sfxEnter();
+    renderLobbyAndLevels();
+    lobbyScreen.classList.add('hidden');
+    realmModal.classList.remove('hidden');
+  });
+
+  btnCloseRealm.addEventListener('click', () => {
+    audioEngine.ensureSfxCtx();
+    audioEngine.sfxEnter();
+    realmModal.classList.add('hidden');
+    lobbyScreen.classList.remove('hidden');
+  });
+
+  chkBabyMode.addEventListener('change', () => {
+    const enabled = chkBabyMode.checked;
+    progress.settings.babyMode = enabled;
+    audioEngine.setBabyMode(enabled);
+    saveProgress(progress);
+    renderLobbyAndLevels();
+    showToast(enabled ? 'Baby Mode aktif — gunakan suara bicara biasa (progres terpisah).' : 'Mode Normal aktif — kontrol siulan.');
+    if (enabled && game.state.playType === 'realm') {
+      pausedBySettings = false;
+      openLobby();
+    } else if (game.state.mode === 'playing' || game.state.mode === 'paused') {
+      pausedBySettings = false;
+      openLobby();
+    }
+  });
+
   btnAskReset.addEventListener('click', () => {
     btnAskReset.classList.add('hidden');
     resetConfirmBox.classList.remove('hidden');
@@ -884,16 +1098,17 @@ function boot() {
     btnAskReset.classList.remove('hidden');
   });
   btnConfirmReset.addEventListener('click', () => {
-    const fresh = createDefaultProgress();
-    progress.levels = fresh.levels;
-    progress.caveFloors = fresh.caveFloors;
-    progress.valleyBestHeight = 0;
+    if (isBabyMode()) {
+      progress.baby = createEmptyProfile(false);
+    } else {
+      progress.normal = createEmptyProfile(true);
+    }
     saveProgress(progress);
     resetConfirmBox.classList.add('hidden');
     resetConfirmBox.classList.remove('flex');
     btnAskReset.classList.remove('hidden');
     renderLobbyAndLevels();
-    showToast('Semua progres berhasil direset.');
+    showToast(isBabyMode() ? 'Progres Baby Mode berhasil direset.' : 'Progres Mode Normal berhasil direset.');
   });
 
   btnTestMicInline.addEventListener('click', async () => {
@@ -910,6 +1125,16 @@ function boot() {
     audioEngine.ensureSfxCtx();
     audioEngine.initAmbience();
     if (game.state.mode === 'level_guide') {
+      if (game.state.playType === 'realm' && isMobileOrTouchDevice()) {
+        const rootEl = document.documentElement;
+        const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+        if (!isFullscreenActive() && req) {
+          try { await req.call(rootEl); } catch (e) {}
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          try { await screen.orientation.lock('landscape'); } catch (e) {}
+        }
+      }
       if (!audioEngine.state.micActive) {
         await audioEngine.startMicrophone();
       }
@@ -945,6 +1170,10 @@ function boot() {
       game.loadValleyWorld();
       game.state.mode = 'playing';
       hideOverlay();
+    } else if (game.state.mode === 'realm_victory' || game.state.mode === 'realm_defeat') {
+      game.loadRealmBoss(game.state.realmBossIdx);
+      game.state.mode = 'playing';
+      hideOverlay();
     }
   });
 
@@ -963,6 +1192,12 @@ function boot() {
       game.state.mode = 'level_select';
       renderLobbyAndLevels();
       caveModal.classList.remove('hidden');
+    } else if (game.state.playType === 'realm') {
+      hideOverlay();
+      inGameHud.classList.add('hidden');
+      game.state.mode = 'level_select';
+      renderLobbyAndLevels();
+      realmModal.classList.remove('hidden');
     } else {
       openLobby();
     }
@@ -1081,6 +1316,7 @@ function boot() {
     audioEngine.ensureSfxCtx();
     if (game.state.playType === 'adventure') game.loadAdventureWorld();
     else if (game.state.playType === 'valley') game.loadValleyWorld();
+    else if (game.state.playType === 'realm') game.loadRealmBoss(game.state.realmBossIdx);
     else if (game.state.playType === 'cave') { resetCaveProgress(); caveRunActive = true; game.loadCaveFloor(0, 3); }
     else game.loadSurvivalLevel(game.state.levelIdx);
     game.state.mode = 'playing';
@@ -1094,7 +1330,7 @@ function boot() {
     audioEngine.sfxOrb();
   });
   btnResetAudio.addEventListener('click', () => {
-    progress.settings = { master: 1.0, bgm: 0.85, sfx: 1.0 };
+    progress.settings = { ...progress.settings, master: 1.0, bgm: 0.85, sfx: 1.0 };
     saveProgress(progress);
     syncAudioSettingsUI();
     audioEngine.sfxEnter();

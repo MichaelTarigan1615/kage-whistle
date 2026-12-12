@@ -142,3 +142,12 @@ canvas {
   border-color: rgba(103, 232, 249, 0.85);
   box-shadow: 0 10px 24px rgba(34, 211, 238, 0.24), 0 6px 0 rgba(9, 17, 22, 0.9);
 }
+
+.stone-btn-realm {
+  background: linear-gradient(180deg, rgba(84, 48, 20, 0.95), rgba(38, 19, 10, 0.97));
+  border-color: rgba(251, 191, 36, 0.45);
+}
+.stone-btn-realm:hover {
+  border-color: rgba(253, 224, 71, 0.9);
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.28), 0 6px 0 rgba(9, 17, 22, 0.9);
+}

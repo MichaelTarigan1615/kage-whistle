@@ -8,12 +8,13 @@ import {
   ADVENTURE_CONFIG,
   VALLEY_CONFIG,
   getValleyZone,
+  REALM_BOSSES,
   generateAdventureChunk,
   createFireflies,
   createGrassBlades,
   createMorningFog
 } from './levels.js';
-import { saveProgress } from './storage.js';
+import { saveProgress, getActiveProfile } from './storage.js';
 import { renderWorld } from './renderer.js';
 
 export function formatTime(sec) {
@@ -76,6 +77,19 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     valleyLiftFuel: 1.0,
     valleyLaneLeft: 0,
     valleyLaneW: 540,
+    // Mode Realm (v6.0)
+    realmBossIdx: 0,
+    realmBoss: null,
+    realmPlatforms: [],
+    realmPlayerShots: [],
+    realmBossShots: [],
+    realmBeams: [],
+    realmRotBeams: [],
+    realmMirrors: [],
+    realmParryOrbs: [],
+    realmShootCd: 0,
+    realmParryCd: 4.0,
+    realmShake: 0,
     chunkCache: new Map(),
     lastChunkSpanKey: '',
     lastTime: 0,
@@ -438,8 +452,115 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     setFacing(1);
     cam.x = 0;
     callbacks.onValleyLoaded?.({
-      bestHeight: progress.valleyBestHeight || 0,
+      bestHeight: getActiveProfile(progress).valleyBestHeight || 0,
       zoneName: getValleyZone(0).name
+    });
+  }
+
+
+  function loadRealmBoss(bossIdx) {
+    const cfg = REALM_BOSSES[bossIdx] || REALM_BOSSES[0];
+    state.playType = 'realm';
+    state.realmBossIdx = cfg.index;
+    state.worldConfig = cfg;
+    state.worldW = 1440;
+    state.levelElapsed = 0;
+    state.lives = cfg.playerLives || 5;
+    state.invulnTimer = 0;
+    state.realmShake = 0;
+    state.realmShootCd = 0;
+    state.realmParryCd = 4.2;
+
+    state.trees = [];
+    state.clouds = [];
+    state.rocks = [];
+    state.orbs = [];
+    state.portal = null;
+    state.fireflies = [];
+    state.grass = [];
+    state.fogBands = [];
+    state.particles = [];
+    state.pitfalls = [];
+    state.movingPlatforms = [];
+    state.updrafts = [];
+    state.bats = [];
+    state.stalactites = [];
+    state.crystals = [];
+    state.extraLives = [];
+    state.valleyPlatforms = [];
+
+    state.player = {
+      x: 200,
+      y: GROUND_Y - 22,
+      vx: 0,
+      vy: 0,
+      r: 19,
+      facing: 1,
+      trail: []
+    };
+
+    // Unique platform layout per boss!
+    if (cfg.id === 'helios') {
+      // 3 stepped marble slabs across the Dawn Temple bridge
+      state.realmPlatforms = [
+        { x: 120, y: 495, baseY: 495, w: 175, h: 18, style: 'marble', moveAmp: 0, moveSpeed: 0, phase: 0 },
+        { x: 405, y: 380, baseY: 380, w: 185, h: 18, style: 'marble', moveAmp: 0, moveSpeed: 0, phase: 0 },
+        { x: 695, y: 495, baseY: 495, w: 175, h: 18, style: 'marble', moveAmp: 0, moveSpeed: 0, phase: 0 }
+      ];
+    } else if (cfg.id === 'apollo') {
+      // 2 vertically gliding golden prism sky-platforms
+      state.realmPlatforms = [
+        { x: 185, y: 420, baseY: 420, w: 175, h: 16, style: 'prism', moveAmp: 95, moveSpeed: 1.35, phase: 0 },
+        { x: 540, y: 390, baseY: 390, w: 175, h: 16, style: 'prism', moveAmp: 105, moveSpeed: 1.45, phase: Math.PI }
+      ];
+    } else {
+      // Luminous: 3 narrow asymmetric void-crystal shards
+      state.realmPlatforms = [
+        { x: 135, y: 495, baseY: 495, w: 130, h: 14, style: 'shard', moveAmp: 0, moveSpeed: 0, phase: 0 },
+        { x: 455, y: 295, baseY: 295, w: 135, h: 14, style: 'shard', moveAmp: 22, moveSpeed: 1.6, phase: 0.7 },
+        { x: 740, y: 435, baseY: 435, w: 130, h: 14, style: 'shard', moveAmp: 26, moveSpeed: 1.8, phase: 2.1 }
+      ];
+    }
+
+    state.realmBoss = {
+      id: cfg.id,
+      x: 1170,
+      baseX: 1170,
+      y: cfg.id === 'helios' ? 440 : 320,
+      baseY: cfg.id === 'helios' ? 440 : 320,
+      r: cfg.id === 'luminous' ? 74 : (cfg.id === 'apollo' ? 62 : 66),
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      phase: 1,
+      hitFlash: 0,
+      shotTimer: 1.1,
+      beamTimer: 3.6,
+      specialTimer: 2.8,
+      spiralAngle: 0,
+      // Helios Chariot Dash state
+      dashState: 'idle', // 'idle' | 'warn' | 'charge' | 'return'
+      dashTimer: 5.2,
+      dashY: 540,
+      // Apollo wave pillar sequence
+      waveCount: 0,
+      waveStepTimer: 0,
+      bowDraw: 0
+    };
+
+    state.realmPlayerShots = [];
+    state.realmBossShots = [];
+    state.realmBeams = [];
+    state.realmRotBeams = [];
+    state.realmMirrors = [];
+    state.realmParryOrbs = [];
+
+    setFacing(1);
+    cam.x = 0;
+    callbacks.onRealmLoaded?.({
+      boss: cfg,
+      lives: state.lives,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp
     });
   }
 
@@ -467,10 +588,10 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
 
   function handleCaveFloorComplete() {
     const idx = state.caveFloorIndex;
-    progress.caveFloors[idx].cleared = true;
-    progress.caveFloors[idx].everCleared = true;
+    getActiveProfile(progress).caveFloors[idx].cleared = true;
+    getActiveProfile(progress).caveFloors[idx].everCleared = true;
     if (idx + 1 < CAVE_FLOORS.length) {
-      progress.caveFloors[idx + 1].unlocked = true;
+      getActiveProfile(progress).caveFloors[idx + 1].unlocked = true;
     }
     saveProgress(progress);
     audioEngine.sfxWin();
@@ -518,7 +639,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     const finalScore = state.levelScore + 250 + timeBonus;
     state.levelScore = finalScore;
 
-    const lvSave = progress.levels[state.levelIdx];
+    const lvSave = getActiveProfile(progress).levels[state.levelIdx];
     const isNewBest = finalScore > lvSave.bestScore || lvSave.bestTime === null || state.levelElapsed < lvSave.bestTime;
     if (earnedStars > lvSave.stars) lvSave.stars = earnedStars;
     if (finalScore > lvSave.bestScore) lvSave.bestScore = finalScore;
@@ -526,7 +647,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
       lvSave.bestTime = Math.round(state.levelElapsed);
     }
     if (state.levelIdx + 1 < LEVELS.length) {
-      progress.levels[state.levelIdx + 1].unlocked = true;
+      getActiveProfile(progress).levels[state.levelIdx + 1].unlocked = true;
     }
     saveProgress(progress);
 
@@ -554,6 +675,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     const isEndless = Boolean(cfg.isEndless);
     const isCave = Boolean(cfg.isCave);
     const isValley = Boolean(cfg.isValley);
+    const isRealm = Boolean(cfg.isRealm);
 
     // Backsound aktif di Homescreen, Lobby, Guide, dan Playing (hening hanya saat Paused)
     const soundActive = state.mode !== 'paused';
@@ -567,8 +689,529 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     state.time += dt;
     const activeZone = audioEngine.updateAudioAnalysis();
 
-    if (!isNight && !isCave && !isValley) {
+    if (!isNight && !isCave && !isValley && !isRealm) {
       state.sunAngle = cfg.sunBaseAngle + Math.sin(state.time * cfg.sunSwingSpeed) * cfg.sunSwingAmp;
+    }
+
+
+    // === MODE REALM (CUPHEAD-STYLE BOSS FIGHT) UPDATE ===
+    if (isRealm) {
+      const boss = state.realmBoss;
+      // Animate moving platforms (Apollo prism lifts & Luminous floating shards)
+      for (const pl of state.realmPlatforms) {
+        pl.prevY = pl.y;
+        if (pl.moveAmp > 0) {
+          pl.y = pl.baseY + Math.sin(state.time * pl.moveSpeed + pl.phase) * pl.moveAmp;
+        }
+      }
+
+      if (boss) {
+        if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+        if (boss.bowDraw > 0) boss.bowDraw = Math.max(0, boss.bowDraw - dt * 2.2);
+        if (boss.dashState === 'idle') {
+          if (boss.id === 'helios') {
+            boss.x += (boss.baseX - boss.x) * Math.min(1, dt * 4);
+            boss.y = boss.baseY + Math.sin(state.time * (boss.phase === 2 ? 2.0 : 1.3)) * 105;
+          } else if (boss.id === 'apollo') {
+            boss.x = boss.baseX + Math.sin(state.time * 0.9) * 38;
+            boss.y = boss.baseY + Math.sin(state.time * (boss.phase === 2 ? 2.2 : 1.5)) * 135;
+          } else {
+            boss.x = boss.baseX + Math.cos(state.time * 1.1) * 45;
+            boss.y = boss.baseY + Math.sin(state.time * (boss.phase === 2 ? 2.4 : 1.5)) * 125;
+          }
+        }
+      }
+      if (state.realmShake > 0) state.realmShake = Math.max(0, state.realmShake - dt * 2.5);
+      if (state.mode !== 'playing' || !boss) return;
+
+      state.levelElapsed += dt;
+      if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+
+      // Player movement
+      const p = state.player;
+      let moveX = 0;
+      let lift = false;
+      if (activeZone === 'glide') {
+        moveX = p.facing * 1.0;
+      } else if (activeZone === 'lift') {
+        moveX = p.facing * 0.85;
+        lift = true;
+      }
+
+      p.vx += (moveX * 315 - p.vx) * Math.min(1, dt * 11);
+      if (lift) {
+        p.vy += (-335 - p.vy) * Math.min(1, dt * 9);
+      } else {
+        p.vy += 420 * dt;
+        if (p.vy > 365) p.vy = 365;
+      }
+
+      const prevBottom = p.y + p.r;
+      p.x = Math.max(p.r + 18, Math.min(970, p.x + p.vx * dt));
+      p.y = Math.max(p.r + 54, Math.min(GROUND_Y - p.r, p.y + p.vy * dt));
+
+      // One-way arena platforms (with vertical ride on Apollo's moving prisms)
+      if (p.vy >= 0 && !lift) {
+        for (const pl of state.realmPlatforms) {
+          if (prevBottom <= pl.y + 16 && p.y + p.r >= pl.y && p.x + p.r * 0.6 >= pl.x && p.x - p.r * 0.6 <= pl.x + pl.w) {
+            p.y = pl.y - p.r;
+            p.vy = 0;
+          }
+        }
+      }
+
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 14) p.trail.shift();
+
+      // Auto-aim Shadow Echo Shots while whistling!
+      state.realmShootCd = Math.max(0, state.realmShootCd - dt);
+      if ((activeZone === 'glide' || activeZone === 'lift') && state.realmShootCd <= 0) {
+        state.realmShootCd = 0.21;
+        const ang = Math.atan2(boss.y - p.y, boss.x - p.x);
+        state.realmPlayerShots.push({
+          x: p.x + Math.cos(ang) * (p.r + 6),
+          y: p.y + Math.sin(ang) * (p.r + 6),
+          vx: Math.cos(ang) * 820,
+          vy: Math.sin(ang) * 820,
+          r: 7,
+          dmg: 2.6,
+          isBurst: false
+        });
+        audioEngine.sfxShoot();
+      }
+
+      // Parry Super Gema Orbs spawn every ~6.5s
+      state.realmParryCd -= dt;
+      if (state.realmParryCd <= 0 && state.realmParryOrbs.length < 1) {
+        state.realmParryCd = 6.5;
+        state.realmParryOrbs.push({
+          x: 150 + Math.random() * 560,
+          y: 165 + Math.random() * 340,
+          life: 7.5,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      for (let i = state.realmParryOrbs.length - 1; i >= 0; i--) {
+        const orb = state.realmParryOrbs[i];
+        orb.life -= dt;
+        orb.y += Math.sin(state.time * 2.8 + orb.phase) * 28 * dt;
+        if (Math.hypot(p.x - orb.x, p.y - orb.y) < p.r + 22) {
+          state.realmParryOrbs.splice(i, 1);
+          const ang = Math.atan2(boss.y - orb.y, boss.x - orb.x);
+          state.realmPlayerShots.push({
+            x: orb.x,
+            y: orb.y,
+            vx: Math.cos(ang) * 980,
+            vy: Math.sin(ang) * 980,
+            r: 15,
+            dmg: 14,
+            isBurst: true
+          });
+          audioEngine.sfxOrb();
+          spawnParticles(orb.x, orb.y, '#f472b6', 16);
+        } else if (orb.life <= 0) {
+          state.realmParryOrbs.splice(i, 1);
+        }
+      }
+
+      // Update Player Shots & Boss Hit Detection
+      for (let i = state.realmPlayerShots.length - 1; i >= 0; i--) {
+        const s = state.realmPlayerShots[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (Math.hypot(s.x - boss.x, s.y - boss.y) < boss.r + s.r) {
+          boss.hp = Math.max(0, boss.hp - s.dmg);
+          boss.hitFlash = 0.09;
+          if (s.isBurst) state.realmShake = 0.45;
+          audioEngine.sfxBossHit();
+          spawnParticles(s.x, s.y, s.isBurst ? '#f472b6' : '#38bdf8', s.isBurst ? 18 : 5);
+          state.realmPlayerShots.splice(i, 1);
+
+          if (boss.phase === 1 && boss.hp <= boss.maxHp * 0.5 && boss.hp > 0) {
+            boss.phase = 2;
+            state.realmShake = 0.78;
+            audioEngine.sfxBossBeam();
+            spawnParticles(boss.x, boss.y, cfg.accent || '#fbbf24', 36);
+          }
+
+          callbacks.onRealmBossHpUpdate?.(boss.hp, boss.maxHp, boss.phase);
+
+          if (boss.hp <= 0) {
+            progress.normal.realmBosses[state.realmBossIdx].cleared = true;
+            saveProgress(progress);
+            audioEngine.sfxWin();
+            spawnParticles(boss.x, boss.y, '#fde047', 45);
+            callbacks.onRealmVictory?.({
+              boss: cfg,
+              elapsed: state.levelElapsed,
+              livesLeft: state.lives
+            });
+            return;
+          }
+          continue;
+        }
+        if (s.x < -50 || s.x > 1540 || s.y < -50 || s.y > WORLD_H + 50) {
+          state.realmPlayerShots.splice(i, 1);
+        }
+      }
+
+      // Helper to hurt player in Realm
+      const hurtRealmPlayer = () => {
+        if (state.invulnTimer > 0) return false;
+        state.lives = Math.max(0, state.lives - 1);
+        state.invulnTimer = 1.45;
+        state.realmShake = 0.65;
+        audioEngine.sfxHurt();
+        spawnParticles(p.x, p.y, '#fb7185', 18);
+        callbacks.onLivesUpdate?.(state.lives);
+        if (state.lives <= 0) {
+          audioEngine.sfxFail();
+          callbacks.onRealmDefeat?.({ boss: cfg, hpLeft: Math.ceil((boss.hp / boss.maxHp) * 100) });
+          return true;
+        }
+        return false;
+      };
+
+      const p2 = boss.phase === 2;
+      boss.shotTimer -= dt;
+      boss.beamTimer -= dt;
+      boss.specialTimer -= dt;
+
+      // ================================================================
+      // BOSS 1: HELIOS (EASY) — Chariot Charge + Bouncing Flame Wheels + Dawn Meteor Arc
+      // ================================================================
+      if (boss.id === 'helios') {
+        // 1. Chariot Charge Dash state machine
+        if (boss.dashState === 'idle') {
+          boss.dashTimer -= dt;
+          if (boss.dashTimer <= 0) {
+            boss.dashState = 'warn';
+            boss.dashTimer = 1.1;
+            boss.dashY = Math.random() < 0.55 ? GROUND_Y - 72 : 340;
+          }
+        } else if (boss.dashState === 'warn') {
+          boss.y += (boss.dashY - boss.y) * Math.min(1, dt * 7);
+          boss.dashTimer -= dt;
+          if (boss.dashTimer <= 0) {
+            boss.dashState = 'charge';
+            state.realmShake = 0.4;
+            audioEngine.sfxBossBeam();
+          }
+        } else if (boss.dashState === 'charge') {
+          boss.x -= (p2 ? 780 : 620) * dt;
+          if (Math.random() < 0.6) spawnParticles(boss.x + 40, boss.y + 18, '#fbbf24', 1);
+          if (Math.hypot(p.x - boss.x, p.y - boss.y) < p.r + boss.r - 12) {
+            if (hurtRealmPlayer()) return;
+          }
+          if (boss.x < -140) {
+            boss.x = 1560;
+            boss.dashState = 'return';
+          }
+        } else if (boss.dashState === 'return') {
+          boss.x += (boss.baseX - boss.x) * Math.min(1, dt * 5.5);
+          if (Math.abs(boss.x - boss.baseX) < 12) {
+            boss.x = boss.baseX;
+            boss.dashState = 'idle';
+            boss.dashTimer = p2 ? 5.2 : 6.8;
+          }
+        }
+
+        // 2. Bouncing Solar Chariot Wheels along the marble floor
+        if (boss.dashState === 'idle' && boss.shotTimer <= 0) {
+          boss.shotTimer = p2 ? 1.55 : 1.95;
+          state.realmBossShots.push({
+            x: boss.x - boss.r * 0.7,
+            y: boss.y + 20,
+            vx: -(p2 ? 320 : 265),
+            vy: -120,
+            r: 18,
+            kind: 'wheel',
+            life: 6.5
+          });
+        }
+
+        // 3. Phase 2: Parabolic Dawn Meteor Arc
+        if (p2 && boss.dashState === 'idle' && boss.specialTimer <= 0) {
+          boss.specialTimer = 3.6;
+          for (let k = 0; k < 4; k++) {
+            state.realmBossShots.push({
+              x: boss.x - 20,
+              y: boss.y - 30,
+              vx: -(180 + k * 135),
+              vy: -(320 + k * 35),
+              r: 13,
+              kind: 'meteor',
+              life: 6.0
+            });
+          }
+        }
+      }
+
+      // ================================================================
+      // BOSS 2: APOLLO (NORMAL) — Ricochet Prism Arrows + Wave Light Pillars + Mirror Crystals
+      // ================================================================
+      else if (boss.id === 'apollo') {
+        // 1. Ricochet Prism Arrows (bounce off ceiling/floor once!)
+        if (boss.shotTimer <= 0) {
+          boss.shotTimer = p2 ? 1.25 : 1.55;
+          boss.bowDraw = 1.0;
+          const baseAng = Math.atan2(p.y - boss.y, p.x - boss.x);
+          const offsets = p2 ? [-0.28, 0, 0.28] : [-0.22, 0.22];
+          for (const off of offsets) {
+            state.realmBossShots.push({
+              x: boss.x - boss.r * 0.85,
+              y: boss.y,
+              vx: Math.cos(baseAng + off) * (p2 ? 415 : 360),
+              vy: Math.sin(baseAng + off) * (p2 ? 415 : 360),
+              r: 11,
+              kind: 'ricochet',
+              bounces: 1,
+              life: 6.0
+            });
+          }
+        }
+
+        // 2. Sweeping Musical Golden Light-Pillar Wave (left-to-right sequential columns)
+        if (boss.beamTimer <= 0 && boss.waveCount === 0) {
+          boss.waveCount = p2 ? 5 : 4;
+          boss.waveStepTimer = 0;
+          boss.beamTimer = p2 ? 5.2 : 6.4;
+        }
+        if (boss.waveCount > 0) {
+          boss.waveStepTimer -= dt;
+          if (boss.waveStepTimer <= 0) {
+            const idx = (p2 ? 5 : 4) - boss.waveCount;
+            const colX = 140 + idx * (p2 ? 195 : 230);
+            state.realmBeams.push({ axis: 'v', pos: colX, thickness: 46, status: 'warn', timer: 0.9 });
+            boss.waveCount--;
+            boss.waveStepTimer = 0.36;
+          }
+        }
+
+        // 3. Phase 2: Floating Golden Mirror Crystals firing + / x bursts
+        if (p2 && boss.specialTimer <= 0 && state.realmMirrors.length < 2) {
+          boss.specialTimer = 4.2;
+          state.realmMirrors.push({
+            x: 340 + Math.random() * 440,
+            y: 170 + Math.random() * 260,
+            timer: 1.15,
+            fired: false,
+            fade: 0.5,
+            diag: Math.random() < 0.5
+          });
+        }
+      }
+
+      // ================================================================
+      // BOSS 3: LUMINOUS (HARD) — Rotating Eclipse Laser + Detonating Homing Mines + Supernova Spiral
+      // ================================================================
+      else {
+        // 1. Rotating Sweeping Eclipse Laser anchored at Luminous's core!
+        if (boss.beamTimer <= 0 && state.realmRotBeams.length === 0) {
+          boss.beamTimer = p2 ? 4.8 : 5.8;
+          const dir = Math.random() < 0.5 ? 1 : -1;
+          state.realmRotBeams.push({
+            angle: dir > 0 ? Math.PI - 0.62 : Math.PI + 0.62,
+            sweepSpeed: dir * (p2 ? 0.64 : 0.48),
+            status: 'warn',
+            timer: 1.05,
+            thickness: 34
+          });
+        }
+
+        // 2. Gravity Homing Solar Mines (curve toward player, then detonate into 4-way sparks!)
+        if (boss.shotTimer <= 0) {
+          boss.shotTimer = p2 ? 1.45 : 1.75;
+          state.realmBossShots.push({
+            x: boss.x - boss.r * 0.9,
+            y: boss.y + (Math.random() - 0.5) * 140,
+            vx: -230,
+            vy: (Math.random() - 0.5) * 90,
+            r: 14,
+            kind: 'mine',
+            life: 2.35
+          });
+          // Quick aimed crimson shard
+          const a = Math.atan2(p.y - boss.y, p.x - boss.x);
+          state.realmBossShots.push({
+            x: boss.x - boss.r * 0.8,
+            y: boss.y,
+            vx: Math.cos(a) * (p2 ? 420 : 365),
+            vy: Math.sin(a) * (p2 ? 420 : 365),
+            r: 10,
+            kind: 'arrow',
+            life: 5.0
+          });
+        }
+
+        // 3. Phase 2: Supernova Counter-Rotating Spiral
+        if (p2 && boss.specialTimer <= 0) {
+          boss.specialTimer = 0.44;
+          boss.spiralAngle += 0.54;
+          for (let k = 0; k < 2; k++) {
+            const a = boss.spiralAngle + k * Math.PI;
+            state.realmBossShots.push({
+              x: boss.x,
+              y: boss.y,
+              vx: Math.cos(a) * 285,
+              vy: Math.sin(a) * 285,
+              r: 11,
+              kind: 'orb',
+              life: 5.5
+            });
+          }
+        }
+      }
+
+      // Update Apollo Mirror Crystals
+      for (let i = state.realmMirrors.length - 1; i >= 0; i--) {
+        const mr = state.realmMirrors[i];
+        if (!mr.fired) {
+          mr.timer -= dt;
+          if (mr.timer <= 0) {
+            mr.fired = true;
+            audioEngine.sfxShoot();
+            const base = mr.diag ? Math.PI * 0.25 : 0;
+            for (let k = 0; k < 4; k++) {
+              const a = base + (k * Math.PI) / 2;
+              state.realmBossShots.push({
+                x: mr.x,
+                y: mr.y,
+                vx: Math.cos(a) * 310,
+                vy: Math.sin(a) * 310,
+                r: 10,
+                kind: 'arrow',
+                life: 4.5
+              });
+            }
+            spawnParticles(mr.x, mr.y, '#fed7aa', 12);
+          }
+        } else {
+          mr.fade -= dt;
+          if (mr.fade <= 0) state.realmMirrors.splice(i, 1);
+        }
+      }
+
+      // Update Luminous Rotating Eclipse Laser Beams
+      for (let i = state.realmRotBeams.length - 1; i >= 0; i--) {
+        const rb = state.realmRotBeams[i];
+        rb.timer -= dt;
+        if (rb.status === 'warn' && rb.timer <= 0) {
+          rb.status = 'fire';
+          rb.timer = 1.65;
+          state.realmShake = 0.4;
+          audioEngine.sfxBossBeam();
+        } else if (rb.status === 'fire') {
+          rb.angle += rb.sweepSpeed * dt;
+          // Distance from player to laser ray starting at (boss.x, boss.y)
+          const dx = p.x - boss.x;
+          const dy = p.y - boss.y;
+          const dirX = Math.cos(rb.angle);
+          const dirY = Math.sin(rb.angle);
+          const proj = dx * dirX + dy * dirY;
+          if (proj > 0) {
+            const perp = Math.abs(dx * (-dirY) + dy * dirX);
+            if (perp < rb.thickness * 0.42 + p.r - 4) {
+              if (hurtRealmPlayer()) return;
+            }
+          }
+          if (rb.timer <= 0) state.realmRotBeams.splice(i, 1);
+        }
+      }
+
+      // Update Straight Boss Beams (Apollo Wave Pillars)
+      for (let i = state.realmBeams.length - 1; i >= 0; i--) {
+        const bm = state.realmBeams[i];
+        bm.timer -= dt;
+        if (bm.status === 'warn' && bm.timer <= 0) {
+          bm.status = 'fire';
+          bm.timer = 0.56;
+          state.realmShake = 0.28;
+          audioEngine.sfxBossBeam();
+        } else if (bm.status === 'fire') {
+          const hitBeam = bm.axis === 'h'
+            ? Math.abs(p.y - bm.pos) < bm.thickness * 0.44 + p.r - 4
+            : Math.abs(p.x - bm.pos) < bm.thickness * 0.44 + p.r - 4;
+          if (hitBeam && hurtRealmPlayer()) return;
+          if (bm.timer <= 0) state.realmBeams.splice(i, 1);
+        }
+      }
+
+      // Update Boss Projectiles (wheel, meteor, ricochet, mine, arrow, orb)
+      for (let i = state.realmBossShots.length - 1; i >= 0; i--) {
+        const bp = state.realmBossShots[i];
+        bp.life -= dt;
+
+        if (bp.kind === 'wheel') {
+          bp.vy += 680 * dt;
+          bp.x += bp.vx * dt;
+          bp.y += bp.vy * dt;
+          if (bp.y + bp.r >= GROUND_Y) {
+            bp.y = GROUND_Y - bp.r;
+            bp.vy = -410;
+            spawnParticles(bp.x, GROUND_Y - 2, '#fbbf24', 5);
+          }
+        } else if (bp.kind === 'meteor') {
+          bp.vy += 520 * dt;
+          bp.x += bp.vx * dt;
+          bp.y += bp.vy * dt;
+        } else if (bp.kind === 'ricochet') {
+          bp.x += bp.vx * dt;
+          bp.y += bp.vy * dt;
+          if (bp.bounces > 0 && (bp.y - bp.r <= 52 || bp.y + bp.r >= GROUND_Y)) {
+            bp.vy = -bp.vy;
+            bp.y = Math.max(52 + bp.r, Math.min(GROUND_Y - bp.r, bp.y));
+            bp.bounces--;
+            spawnParticles(bp.x, bp.y, '#fde047', 6);
+          }
+        } else if (bp.kind === 'mine') {
+          const ang = Math.atan2(p.y - bp.y, p.x - bp.x);
+          bp.vx += (Math.cos(ang) * 245 - bp.vx) * Math.min(1, dt * 2.1);
+          bp.vy += (Math.sin(ang) * 245 - bp.vy) * Math.min(1, dt * 2.1);
+          bp.x += bp.vx * dt;
+          bp.y += bp.vy * dt;
+          if (bp.life <= 0) {
+            // Detonate into 4-way crimson mini-sparks!
+            for (let k = 0; k < 4; k++) {
+              const a = Math.PI * 0.25 + (k * Math.PI) / 2;
+              state.realmBossShots.push({
+                x: bp.x,
+                y: bp.y,
+                vx: Math.cos(a) * 270,
+                vy: Math.sin(a) * 270,
+                r: 8,
+                kind: 'orb',
+                life: 3.0
+              });
+            }
+            spawnParticles(bp.x, bp.y, '#fb7185', 10);
+            state.realmBossShots.splice(i, 1);
+            continue;
+          }
+        } else {
+          bp.x += bp.vx * dt;
+          bp.y += bp.vy * dt;
+        }
+
+        if (Math.hypot(p.x - bp.x, p.y - bp.y) < p.r + bp.r - 4) {
+          state.realmBossShots.splice(i, 1);
+          if (hurtRealmPlayer()) return;
+          continue;
+        }
+        if (bp.life <= 0 || bp.x < -80 || bp.x > 1560 || bp.y < -80 || bp.y > WORLD_H + 80) {
+          state.realmBossShots.splice(i, 1);
+        }
+      }
+
+      // Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+      return;
     }
 
     // === MODE VALLEY (SKY JUMP) UPDATE ===
@@ -674,7 +1317,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
         state.valleyMaxHeight = curM;
       }
       const zone = getValleyZone(state.valleyMaxHeight);
-      const displayBest = Math.max(progress.valleyBestHeight || 0, state.valleyMaxHeight);
+      const displayBest = Math.max(getActiveProfile(progress).valleyBestHeight || 0, state.valleyMaxHeight);
       callbacks.onValleyHeightUpdate?.(state.valleyMaxHeight, zone.name, displayBest);
 
       p.trail.push({ x: p.x, y: p.y });
@@ -690,9 +1333,9 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
 
       // Fell below the climbed viewport -> Run ends
       if (state.valleyMaxHeight >= 15 && p.y - p.r > state.valleyCamY + cam.viewH + 34) {
-        const isNewBest = state.valleyMaxHeight > (progress.valleyBestHeight || 0);
+        const isNewBest = state.valleyMaxHeight > (getActiveProfile(progress).valleyBestHeight || 0);
         if (isNewBest) {
-          progress.valleyBestHeight = state.valleyMaxHeight;
+          getActiveProfile(progress).valleyBestHeight = state.valleyMaxHeight;
           saveProgress(progress);
           audioEngine.sfxWin();
         } else {
@@ -700,7 +1343,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
         }
         callbacks.onValleyGameOver?.({
           height: state.valleyMaxHeight,
-          bestHeight: progress.valleyBestHeight || state.valleyMaxHeight,
+          bestHeight: getActiveProfile(progress).valleyBestHeight || state.valleyMaxHeight,
           zoneName: getValleyZone(state.valleyMaxHeight).name,
           isNewBest
         });
@@ -1014,7 +1657,13 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     canvas.height = Math.max(240, Math.floor(rect.height * dpr));
     const bottomReserve = isTouch ? Math.min(Math.round(86 * dpr), Math.round(canvas.height * 0.16)) : 0;
     const usableH = Math.max(200, canvas.height - bottomReserve);
-    if (state.worldConfig.isValley) {
+    if (state.worldConfig.isRealm) {
+      cam.scale = Math.min(canvas.width / 1440, usableH / WORLD_H);
+      cam.viewW = canvas.width / cam.scale;
+      cam.viewH = usableH / cam.scale;
+      cam.offsetY = (usableH - WORLD_H * cam.scale) * 0.5;
+      cam.x = -(cam.viewW - 1440) * 0.5;
+    } else if (state.worldConfig.isValley) {
       const prevLeft = state.valleyLaneLeft || 0;
       cam.scale = Math.min(usableH / WORLD_H, canvas.width / VALLEY_LANE_W);
       cam.viewW = canvas.width / cam.scale;
@@ -1075,6 +1724,7 @@ export function createGameEngine({ canvas, ctx, audioEngine, progress, callbacks
     loadAdventureWorld,
     loadCaveFloor,
     loadValleyWorld,
+    loadRealmBoss,
     resize,
     render,
     startLoop

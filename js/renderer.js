@@ -14,6 +14,10 @@ export function renderWorld(ctx, canvas, state, cam, activeWhistleZone) {
     renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone);
     return;
   }
+  if (cfg.isRealm) {
+    renderRealmWorld(ctx, canvas, state, cam, activeWhistleZone);
+    return;
+  }
   const isNight = Boolean(cfg.isNight);
   const isMorning = cfg.timeOfDay === 'morning';
   const isNoon = cfg.timeOfDay === 'noon';
@@ -1401,5 +1405,974 @@ function renderValleyWorld(ctx, canvas, state, cam, activeWhistleZone) {
     ctx.arc(sx, sy, sf.r, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
+}
+
+// ============================================================================
+// MODE REALM RENDERER (v6.0 Overhaul) — 3 Distinct Boss Arenas, Sprites & Attacks
+//   1. HELIOS   (Easy)   — Jembatan Kuil Fajar (Winged Golden Sun-Chariot)
+//   2. APOLLO   (Normal) — Taman Cermin Langit (Seraphic Sun-Bow Archer)
+//   3. LUMINOUS (Hard)   — Ruang Hampa Gerhana (Eldritch Geometric Eclipse Core)
+// ============================================================================
+function renderRealmWorld(ctx, canvas, state, cam, activeWhistleZone) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const cfg = state.worldConfig;
+  const boss = state.realmBoss;
+  const phase2 = boss && boss.phase === 2;
+  const t = state.time;
+
+  ctx.save();
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle screen shake on boss hit / beam / charge / hurt
+  if (state.realmShake > 0) {
+    const mag = state.realmShake * 9;
+    ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+  }
+
+  // 1. DISTINCT SKY BACKDROP PER BOSS
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+  if (cfg.id === 'helios') {
+    // Warm sunlit Greek Dawn Temple sky
+    skyGrad.addColorStop(0, phase2 ? '#3b1510' : '#1b2640');
+    skyGrad.addColorStop(0.45, phase2 ? '#8a2c17' : '#7c3f26');
+    skyGrad.addColorStop(0.82, phase2 ? '#ea580c' : '#e08b3b');
+    skyGrad.addColorStop(1, phase2 ? '#7c2d12' : '#4a2618');
+  } else if (cfg.id === 'apollo') {
+    // Royal Indigo & Gold Celestial Mirror Garden
+    skyGrad.addColorStop(0, '#0c0b24');
+    skyGrad.addColorStop(0.5, phase2 ? '#31154a' : '#1e1640');
+    skyGrad.addColorStop(0.88, phase2 ? '#582252' : '#312358');
+    skyGrad.addColorStop(1, '#151029');
+  } else {
+    // Pitch-Black & Crimson-Magenta Cosmic Eclipse Void
+    skyGrad.addColorStop(0, '#050208');
+    skyGrad.addColorStop(0.5, phase2 ? '#2b0518' : '#140414');
+    skyGrad.addColorStop(0.85, phase2 ? '#4c0723' : '#24071e');
+    skyGrad.addColorStop(1, '#09020a');
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Enter World Coordinate Space (1440 x 720 centered/scaled)
+  ctx.translate(0, cam.offsetY);
+  ctx.scale(cam.scale, cam.scale);
+  ctx.translate(-cam.x, 0);
+
+  const viewLeft = cam.x - 140;
+  const drawW = cam.viewW + 280;
+
+  // 2. DISTINCT ARENA ARCHITECTURE & AMBIENT BACKDROP
+  if (cfg.id === 'helios') {
+    // Rising Dawn Sun behind temple
+    const sunX = 720;
+    const sunY = 500;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 30, sunX, sunY, phase2 ? 440 : 350);
+    sunGlow.addColorStop(0, 'rgba(254, 243, 199, 0.85)');
+    sunGlow.addColorStop(0.35, phase2 ? 'rgba(249, 115, 22, 0.45)' : 'rgba(251, 191, 36, 0.35)');
+    sunGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, phase2 ? 440 : 350, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = phase2 ? '#fed7aa' : '#fef3c7';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 115, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft drifting dawn clouds in background
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 290 + t * (14 + (i % 3) * 6)) % 1740) - 150;
+      const cy = 120 + (i % 3) * 85;
+      ctx.fillStyle = phase2 ? 'rgba(253, 186, 116, 0.16)' : 'rgba(254, 243, 199, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 115, 26, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 48, cy + 8, 68, 20, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 52, cy + 10, 74, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant Greek Marble Temple Columns
+    const colPositions = [110, 320, 560, 880, 1120, 1330];
+    for (let i = 0; i < colPositions.length; i++) {
+      const cx = colPositions[i];
+      const broken = i === 2 || i === 4;
+      const topY = broken ? 240 : 120;
+      ctx.fillStyle = 'rgba(245, 222, 188, 0.16)';
+      ctx.fillRect(cx - 22, topY, 44, GROUND_Y - topY);
+      // Fluting lines
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.16)';
+      ctx.fillRect(cx - 12, topY, 4, GROUND_Y - topY);
+      ctx.fillRect(cx + 6, topY, 4, GROUND_Y - topY);
+      // Capital & base
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.24)';
+      if (!broken) ctx.fillRect(cx - 32, topY - 12, 64, 14);
+      ctx.fillRect(cx - 30, GROUND_Y - 14, 60, 14);
+    }
+
+    // Golden sun dust motes
+    for (let i = 0; i < 28; i++) {
+      const ex = ((i * 211 + t * 24) % 1540) - 50;
+      const ey = ((i * 97 - t * 18) % GROUND_Y + GROUND_Y) % GROUND_Y;
+      ctx.fillStyle = `rgba(254, 240, 138, ${0.22 + 0.3 * Math.sin(t * 3 + i)})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 1.8 + (i % 2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (cfg.id === 'apollo') {
+    // Twinkling constellation starfield
+    for (let i = 0; i < 48; i++) {
+      const sx = (i * 173 + 41) % 1440;
+      const sy = (i * 89 + 23) % (GROUND_Y - 40);
+      const sa = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.5 + i * 1.7));
+      ctx.fillStyle = i % 4 === 0 ? `rgba(253, 224, 71, ${sa})` : `rgba(224, 231, 255, ${sa})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, i % 5 === 0 ? 2.2 : 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Giant Rotating Golden Astrolabe / Celestial Lyre Rings
+    const ax = 720;
+    const ay = 300;
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.strokeStyle = phase2 ? 'rgba(251, 191, 36, 0.32)' : 'rgba(250, 204, 21, 0.22)';
+    ctx.lineWidth = 2.5;
+    ctx.save();
+    ctx.rotate(t * 0.18);
+    ctx.beginPath();
+    ctx.arc(0, 0, 210, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 195, Math.sin(a) * 195);
+      ctx.lineTo(Math.cos(a) * 222, Math.sin(a) * 222);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(-t * 0.28);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 275, 92, 0.35, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 275, 92, -0.35, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+
+    // Floating Prism Obelisks in parallax
+    const obX = [170, 440, 990, 1260];
+    for (let i = 0; i < obX.length; i++) {
+      const ox = obX[i];
+      const oy = 250 + (i % 2) * 80 + Math.sin(t * 1.1 + i * 1.9) * 14;
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.12)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.24)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - 70);
+      ctx.lineTo(ox + 22, oy);
+      ctx.lineTo(ox, oy + 70);
+      ctx.lineTo(ox - 22, oy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else {
+    // LUMINOUS — Shattered Cosmic Eclipse & Orbiting Void Asteroids
+    const ecX = 720;
+    const ecY = 265;
+    const voidGlow = ctx.createRadialGradient(ecX, ecY, 70, ecX, ecY, phase2 ? 460 : 370);
+    voidGlow.addColorStop(0, phase2 ? 'rgba(244, 63, 94, 0.55)' : 'rgba(219, 39, 119, 0.38)');
+    voidGlow.addColorStop(0.45, 'rgba(159, 18, 57, 0.16)');
+    voidGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = voidGlow;
+    ctx.beginPath();
+    ctx.arc(ecX, ecY, phase2 ? 460 : 370, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Accretion ring
+    ctx.save();
+    ctx.translate(ecX, ecY);
+    ctx.rotate(t * 0.22);
+    ctx.strokeStyle = phase2 ? 'rgba(251, 113, 133, 0.65)' : 'rgba(244, 63, 94, 0.45)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 210, 56, 0.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Black hole eclipse disc
+    ctx.fillStyle = '#030105';
+    ctx.strokeStyle = phase2 ? '#fda4af' : '#f43f5e';
+    ctx.lineWidth = phase2 ? 5 : 3;
+    ctx.beginPath();
+    ctx.arc(ecX, ecY, 102, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Orbiting jagged void asteroids
+    for (let i = 0; i < 8; i++) {
+      const ang = t * (0.28 + (i % 3) * 0.08) + i * 0.85;
+      const rx = ecX + Math.cos(ang) * (250 + (i % 3) * 85);
+      const ry = ecY + Math.sin(ang) * (75 + (i % 2) * 35);
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(t * 0.8 + i);
+      ctx.fillStyle = 'rgba(45, 16, 36, 0.72)';
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-14, -8);
+      ctx.lineTo(6, -15);
+      ctx.lineTo(16, 2);
+      ctx.lineTo(2, 13);
+      ctx.lineTo(-12, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crimson plasma embers rising
+    for (let i = 0; i < 34; i++) {
+      const ex = ((i * 193 - t * 22) % 1560 + 1560) % 1560 - 60;
+      const ey = ((i * 107 - t * 34) % GROUND_Y + GROUND_Y) % GROUND_Y;
+      ctx.fillStyle = `rgba(251, 113, 133, ${0.22 + 0.4 * (0.5 + 0.5 * Math.sin(t * 4 + i))})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 1.5 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 3. DISTINCT ARENA FLOOR & PLATFORMS
+  const floorGrad = ctx.createLinearGradient(0, GROUND_Y, 0, WORLD_H + 140);
+  if (cfg.id === 'helios') {
+    floorGrad.addColorStop(0, '#5c3c28');
+    floorGrad.addColorStop(0.22, '#3a2419');
+    floorGrad.addColorStop(1, '#1a100b');
+  } else if (cfg.id === 'apollo') {
+    floorGrad.addColorStop(0, '#2a224d');
+    floorGrad.addColorStop(0.22, '#17132e');
+    floorGrad.addColorStop(1, '#090714');
+  } else {
+    floorGrad.addColorStop(0, '#240c18');
+    floorGrad.addColorStop(0.22, '#13060d');
+    floorGrad.addColorStop(1, '#060205');
+  }
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(viewLeft, GROUND_Y, drawW, WORLD_H - GROUND_Y + 260);
+
+  // Floor trim detail
+  if (cfg.id === 'helios') {
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(viewLeft, GROUND_Y, drawW, 5);
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.35)';
+    for (let bx = 0; bx < 1480; bx += 72) {
+      ctx.fillRect(bx, GROUND_Y + 8, 56, 6);
+    }
+  } else if (cfg.id === 'apollo') {
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(viewLeft, GROUND_Y, drawW, 4);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.lineWidth = 2;
+    for (let bx = 40; bx < 1440; bx += 120) {
+      ctx.beginPath();
+      ctx.moveTo(bx, GROUND_Y + 12);
+      ctx.lineTo(bx + 24, GROUND_Y + 26);
+      ctx.lineTo(bx + 48, GROUND_Y + 12);
+      ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(viewLeft, GROUND_Y, drawW, 4);
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+    ctx.lineWidth = 2;
+    for (let bx = 30; bx < 1440; bx += 140) {
+      ctx.beginPath();
+      ctx.moveTo(bx, GROUND_Y + 4);
+      ctx.lineTo(bx + 18, GROUND_Y + 22);
+      ctx.lineTo(bx + 8, GROUND_Y + 42);
+      ctx.stroke();
+    }
+  }
+
+  // Platforms styled per boss
+  for (const pl of (state.realmPlatforms || [])) {
+    if (pl.style === 'marble') {
+      // Helios: Sunlit Carved Marble Slab
+      ctx.fillStyle = '#e7d7c1';
+      ctx.beginPath();
+      ctx.roundRect(pl.x, pl.y, pl.w, pl.h, 5);
+      ctx.fill();
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(pl.x + 6, pl.y + pl.h - 4, pl.w - 12, 4);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(pl.x + 6, pl.y + 2, pl.w - 12, 4);
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (pl.style === 'prism') {
+      // Apollo: Levitating Golden Prism Lift
+      const thruster = 0.4 + 0.35 * Math.sin(t * 10 + pl.phase);
+      const tg = ctx.createRadialGradient(pl.x + pl.w * 0.5, pl.y + pl.h + 8, 2, pl.x + pl.w * 0.5, pl.y + pl.h + 14, 48);
+      tg.addColorStop(0, `rgba(253, 224, 71, ${thruster})`);
+      tg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(pl.x + pl.w * 0.5, pl.y + pl.h + 8, 48, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#312e81';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(pl.x + 12, pl.y);
+      ctx.lineTo(pl.x + pl.w - 12, pl.y);
+      ctx.lineTo(pl.x + pl.w, pl.y + pl.h * 0.5);
+      ctx.lineTo(pl.x + pl.w - 16, pl.y + pl.h);
+      ctx.lineTo(pl.x + 16, pl.y + pl.h);
+      ctx.lineTo(pl.x, pl.y + pl.h * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+      ctx.fillRect(pl.x + 18, pl.y + 3, pl.w - 36, 3);
+    } else {
+      // Luminous: Jagged Void-Crystal Shard
+      ctx.fillStyle = '#1f0a1d';
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pl.x, pl.y + 3);
+      ctx.lineTo(pl.x + pl.w, pl.y + 3);
+      ctx.lineTo(pl.x + pl.w - 12, pl.y + pl.h);
+      ctx.lineTo(pl.x + pl.w * 0.5, pl.y + pl.h + 9);
+      ctx.lineTo(pl.x + 12, pl.y + pl.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.72)';
+      ctx.fillRect(pl.x + 8, pl.y + 4, pl.w - 16, 3);
+    }
+  }
+
+  // 4A. HELIOS CHARIOT DASH RUNWAY TELEGRAPH
+  if (boss && cfg.id === 'helios' && boss.dashState === 'warn') {
+    const pulse = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 26));
+    ctx.save();
+    ctx.fillStyle = `rgba(239, 68, 68, ${pulse * 0.22})`;
+    ctx.fillRect(0, boss.dashY - 58, 1440, 116);
+    ctx.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([18, 12]);
+    ctx.beginPath();
+    ctx.moveTo(0, boss.dashY - 58);
+    ctx.lineTo(1440, boss.dashY - 58);
+    ctx.moveTo(0, boss.dashY + 58);
+    ctx.lineTo(1440, boss.dashY + 58);
+    ctx.stroke();
+    // Chevrons pointing left
+    ctx.setLineDash([]);
+    ctx.strokeStyle = `rgba(254, 240, 138, ${pulse})`;
+    ctx.lineWidth = 4;
+    for (let cx = 220; cx <= 1120; cx += 220) {
+      ctx.beginPath();
+      ctx.moveTo(cx + 18, boss.dashY - 18);
+      ctx.lineTo(cx - 12, boss.dashY);
+      ctx.lineTo(cx + 18, boss.dashY + 18);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 4B. STRAIGHT BEAMS (Apollo Wave Light Pillars & standard beams)
+  for (const bm of (state.realmBeams || [])) {
+    if (bm.status === 'warn') {
+      const pulse = 0.32 + 0.38 * (0.5 + 0.5 * Math.sin(t * 24));
+      ctx.save();
+      ctx.fillStyle = `rgba(253, 224, 71, ${pulse * 0.24})`;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${pulse})`;
+      ctx.setLineDash([12, 10]);
+      ctx.lineWidth = 2.5;
+      if (bm.axis === 'h') {
+        ctx.fillRect(0, bm.pos - bm.thickness * 0.5, 1440, bm.thickness);
+        ctx.strokeRect(0, bm.pos - bm.thickness * 0.5, 1440, bm.thickness);
+      } else {
+        ctx.fillRect(bm.pos - bm.thickness * 0.5, 0, bm.thickness, GROUND_Y);
+        ctx.strokeRect(bm.pos - bm.thickness * 0.5, 0, bm.thickness, GROUND_Y);
+      }
+      ctx.restore();
+    } else if (bm.status === 'fire') {
+      ctx.save();
+      ctx.fillStyle = cfg.accent || '#fbbf24';
+      ctx.globalAlpha = 0.9;
+      if (bm.axis === 'h') {
+        ctx.fillRect(0, bm.pos - bm.thickness * 0.5, 1440, bm.thickness);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, bm.pos - bm.thickness * 0.22, 1440, bm.thickness * 0.44);
+      } else {
+        ctx.fillRect(bm.pos - bm.thickness * 0.5, 0, bm.thickness, GROUND_Y);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(bm.pos - bm.thickness * 0.22, 0, bm.thickness * 0.44, GROUND_Y);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 4C. LUMINOUS ROTATING ECLIPSE SWEEP LASER
+  if (boss) {
+    for (const rb of (state.realmRotBeams || [])) {
+      const len = 1800;
+      const ex = boss.x + Math.cos(rb.angle) * len;
+      const ey = boss.y + Math.sin(rb.angle) * len;
+      ctx.save();
+      if (rb.status === 'warn') {
+        const pulse = 0.4 + 0.45 * (0.5 + 0.5 * Math.sin(t * 28));
+        ctx.strokeStyle = `rgba(251, 113, 133, ${pulse})`;
+        ctx.lineWidth = 4;
+        ctx.setLineDash([16, 12]);
+        ctx.beginPath();
+        ctx.moveTo(boss.x, boss.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      } else if (rb.status === 'fire') {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+        ctx.lineWidth = rb.thickness || 30;
+        ctx.beginPath();
+        ctx.moveTo(boss.x, boss.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fff1f2';
+        ctx.lineWidth = (rb.thickness || 30) * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(boss.x, boss.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // 4D. APOLLO FLOATING MIRROR CRYSTALS
+  for (const mr of (state.realmMirrors || [])) {
+    const alpha = mr.fired ? Math.max(0, mr.fade * 2.2) : 1;
+    const charge = mr.fired ? 1 : Math.min(1, 1 - mr.timer / 0.95);
+    ctx.save();
+    ctx.translate(mr.x, mr.y);
+    ctx.globalAlpha = alpha;
+    // Charge aura
+    const mg = ctx.createRadialGradient(0, 0, 4, 0, 0, 34 + charge * 18);
+    mg.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+    mg.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34 + charge * 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Telegraph crosshair (+ or x)
+    if (!mr.fired) {
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.35 + charge * 0.55})`;
+      ctx.lineWidth = 2;
+      const baseAng = mr.diag ? Math.PI * 0.25 : 0;
+      for (let k = 0; k < 4; k++) {
+        const a = baseAng + k * Math.PI * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+        ctx.lineTo(Math.cos(a) * (36 + charge * 22), Math.sin(a) * (36 + charge * 22));
+        ctx.stroke();
+      }
+    }
+
+    // Diamond mirror body
+    ctx.rotate(t * 2.2);
+    ctx.fillStyle = '#fef9c3';
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(15, 0);
+    ctx.lineTo(0, 22);
+    ctx.lineTo(-15, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5. PARRY SUPER GEMA ORBS (Pink-Cyan Cuphead Parry Homage)
+  for (const orb of (state.realmParryOrbs || [])) {
+    const pulse = 1 + 0.14 * Math.sin(t * 7 + orb.phase);
+    const og = ctx.createRadialGradient(orb.x, orb.y, 4, orb.x, orb.y, 34 * pulse);
+    og.addColorStop(0, 'rgba(244, 114, 182, 0.95)');
+    og.addColorStop(0.5, 'rgba(56, 189, 248, 0.42)');
+    og.addColorStop(1, 'rgba(244, 114, 182, 0)');
+    ctx.fillStyle = og;
+    ctx.beginPath();
+    ctx.arc(orb.x, orb.y, 34 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fbcfe8';
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(orb.x, orb.y, 13 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 6. COMPLETELY DISTINCT BOSS CHARACTER SPRITES
+  if (boss) {
+    const bx = boss.x;
+    const by = boss.y;
+    const br = boss.r;
+    const hitFlash = boss.hitFlash > 0;
+
+    if (cfg.id === 'helios') {
+      // === HELIOS: WINGED GOLDEN SUN-CHARIOT ===
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Blazing rear flame trail (stronger during charge!)
+      const trailLen = boss.dashState === 'charge' ? 190 : 85;
+      const fGrad = ctx.createLinearGradient(25, 0, 25 + trailLen, 0);
+      fGrad.addColorStop(0, 'rgba(251, 191, 36, 0.85)');
+      fGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.45)');
+      fGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = fGrad;
+      ctx.beginPath();
+      ctx.moveTo(20, -34);
+      ctx.lineTo(25 + trailLen + Math.sin(t * 28) * 18, 0);
+      ctx.lineTo(20, 34);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sculpted Armored Solar Helmsman (upper torso & flaming crown)
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#b45309';
+      ctx.beginPath();
+      ctx.roundRect(-22, -62, 44, 46, 10);
+      ctx.fill();
+
+      // Helmsman Head + Spiked Sun-Crown
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-4, -74, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#f59e0b';
+      for (let i = -3; i <= 3; i++) {
+        const a = -Math.PI * 0.5 + i * 0.36;
+        ctx.beginPath();
+        ctx.moveTo(-4 + Math.cos(a - 0.14) * 18, -74 + Math.sin(a - 0.14) * 18);
+        ctx.lineTo(-4 + Math.cos(a) * (phase2 ? 42 : 34), -74 + Math.sin(a) * (phase2 ? 42 : 34));
+        ctx.lineTo(-4 + Math.cos(a + 0.14) * 18, -74 + Math.sin(a + 0.14) * 18);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Glowing visor eyes facing left
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-20, -79, 18, 8);
+      ctx.fillStyle = phase2 ? '#f43f5e' : '#fef08a';
+      ctx.fillRect(-18, -77, 10, 4);
+
+      // Curved Golden Chariot Hull
+      const hullGrad = ctx.createLinearGradient(-68, -28, 60, 32);
+      hullGrad.addColorStop(0, hitFlash ? '#ffffff' : '#fde047');
+      hullGrad.addColorStop(0.55, hitFlash ? '#f8fafc' : '#d97706');
+      hullGrad.addColorStop(1, '#78350f');
+      ctx.fillStyle = hullGrad;
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-74, -22);
+      ctx.quadraticCurveTo(-55, -34, -20, -24);
+      ctx.lineTo(54, -20);
+      ctx.lineTo(44, 26);
+      ctx.lineTo(-54, 26);
+      ctx.quadraticCurveTo(-76, 12, -74, -22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden Wing Emblem on Chariot Side
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(-42, -6);
+      ctx.lineTo(34, -14);
+      ctx.lineTo(18, 2);
+      ctx.lineTo(30, 10);
+      ctx.lineTo(-26, 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Spinning Fiery Spoked Chariot Wheel
+      ctx.save();
+      ctx.translate(4, 34);
+      ctx.rotate(-t * (boss.dashState === 'charge' ? 18 : 6.5));
+      ctx.strokeStyle = hitFlash ? '#ffffff' : '#fbbf24';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * 32, Math.sin(a) * 32);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    } else if (cfg.id === 'apollo') {
+      // === APOLLO: RADIANT SERAPHIC SUN-BOW ARCHER ===
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Soft golden aura
+      const ag = ctx.createRadialGradient(0, 0, 16, 0, 0, br * (phase2 ? 2.5 : 2.0));
+      ag.addColorStop(0, hitFlash ? 'rgba(255,255,255,0.85)' : 'rgba(250, 204, 21, 0.42)');
+      ag.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.arc(0, 0, br * (phase2 ? 2.5 : 2.0), 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4 Sweeping Flapping Golden Light-Wings
+      const flap = Math.sin(t * (phase2 ? 5.2 : 3.4)) * 0.24;
+      for (const side of [-1, 1]) {
+        for (let tier = 0; tier < 2; tier++) {
+          ctx.save();
+          ctx.translate(16, tier === 0 ? -16 : 8);
+          ctx.rotate(side * (0.45 + tier * 0.35 + flap));
+          const wGrad = ctx.createLinearGradient(0, 0, 95, 0);
+          wGrad.addColorStop(0, hitFlash ? '#ffffff' : 'rgba(254, 240, 138, 0.92)');
+          wGrad.addColorStop(1, 'rgba(250, 204, 21, 0.12)');
+          ctx.fillStyle = wGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(54, side * -34, 108 - tier * 18, side * -12);
+          ctx.quadraticCurveTo(52, side * 14, 0, 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Golden Halo Ring behind head
+      ctx.strokeStyle = hitFlash ? '#ffffff' : '#fde047';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, -34, 34, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Robed Celestial Torso
+      const bodyGrad = ctx.createLinearGradient(0, -28, 0, 58);
+      bodyGrad.addColorStop(0, hitFlash ? '#ffffff' : '#fef9c3');
+      bodyGrad.addColorStop(0.5, hitFlash ? '#f8fafc' : '#eab308');
+      bodyGrad.addColorStop(1, '#4c1d95');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-22, -24);
+      ctx.lineTo(22, -24);
+      ctx.lineTo(30, 56);
+      ctx.lineTo(0, 44);
+      ctx.lineTo(-30, 56);
+      ctx.closePath();
+      ctx.fill();
+
+      // Head + Laurel Sun-Crown
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(0, -34, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath();
+      ctx.ellipse(-9, -35, 4.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(3, -35, 4.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = phase2 ? '#fde047' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-10, -36, 2, 0, Math.PI * 2);
+      ctx.arc(2, -36, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Giant Glowing Recurve SUN-BOW (facing left, draws back with boss.bowDraw)
+      const pull = (boss.bowDraw || 0) * 26;
+      ctx.strokeStyle = hitFlash ? '#ffffff' : '#fef08a';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-36, -68);
+      ctx.quadraticCurveTo(-84, 0, -36, 68);
+      ctx.stroke();
+
+      // Bowstring
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-36, -68);
+      ctx.lineTo(-36 + pull, 0);
+      ctx.lineTo(-36, 68);
+      ctx.stroke();
+
+      // Nocked Solar Arrow
+      if (pull > 2) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(-36 + pull, 0);
+        ctx.lineTo(-86 + pull * 0.5, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-98 + pull * 0.5, 0);
+        ctx.lineTo(-82 + pull * 0.5, -7);
+        ctx.lineTo(-82 + pull * 0.5, 7);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    } else {
+      // === LUMINOUS: ELDRITCH GEOMETRIC ECLIPSE CORE ===
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Supernova Crimson-Magenta Aura
+      const lg = ctx.createRadialGradient(0, 0, br * 0.35, 0, 0, br * (phase2 ? 2.9 : 2.2));
+      lg.addColorStop(0, hitFlash ? 'rgba(255,255,255,0.9)' : 'rgba(244, 63, 94, 0.65)');
+      lg.addColorStop(0.55, 'rgba(190, 24, 93, 0.25)');
+      lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(0, 0, br * (phase2 ? 2.9 : 2.2), 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3 Counter-Rotating Interlocking Geometric Star-Rings
+      for (let ring = 0; ring < 3; ring++) {
+        ctx.save();
+        const dir = ring % 2 === 0 ? 1 : -1;
+        ctx.rotate(t * dir * (phase2 ? 1.55 : 0.85) + ring * 1.05);
+        ctx.strokeStyle = hitFlash ? '#ffffff' : (ring === 0 ? '#fda4af' : (ring === 1 ? '#f43f5e' : '#fbbf24'));
+        ctx.lineWidth = ring === 0 ? 3.5 : 2.5;
+        const rad = br + 16 + ring * 14;
+        const sides = ring === 0 ? 6 : (ring === 1 ? 4 : 3);
+        ctx.beginPath();
+        for (let i = 0; i <= sides; i++) {
+          const a = (i / sides) * Math.PI * 2;
+          const px = Math.cos(a) * rad;
+          const py = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Dark Void Core Sphere with Glowing Crimson Rim
+      const coreG = ctx.createRadialGradient(-10, -10, 6, 0, 0, br * 0.82);
+      coreG.addColorStop(0, hitFlash ? '#ffffff' : '#2a0618');
+      coreG.addColorStop(0.75, hitFlash ? '#fda4af' : '#0b0209');
+      coreG.addColorStop(1, '#f43f5e');
+      ctx.fillStyle = coreG;
+      ctx.strokeStyle = hitFlash ? '#ffffff' : '#fda4af';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, br * 0.82, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Giant Eerie Vertical Slit-Eye Tracking Player
+      const lookAng = Math.atan2(state.player.y - by, state.player.x - bx);
+      const lx = Math.cos(lookAng) * 11;
+      const ly = Math.sin(lookAng) * 11;
+      ctx.fillStyle = phase2 ? '#fef08a' : '#fda4af';
+      ctx.beginPath();
+      ctx.ellipse(lx * 0.5, ly * 0.5, 28, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#09020a';
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, phase2 ? 5.5 : 7, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(lx - 4, ly - 5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  // 7. PLAYER SHADOW ECHO BOLTS
+  for (const shot of (state.realmPlayerShots || [])) {
+    ctx.fillStyle = shot.isBurst ? '#f472b6' : '#38bdf8';
+    ctx.shadowColor = shot.isBurst ? '#f472b6' : '#38bdf8';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(shot.x, shot.y, shot.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // 8. DISTINCT BOSS PROJECTILES
+  for (const bp of (state.realmBossShots || [])) {
+    if (bp.kind === 'wheel') {
+      // Helios Bouncing Spoked Solar Wheel
+      ctx.save();
+      ctx.translate(bp.x, bp.y);
+      ctx.rotate(-t * 11);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.fillStyle = 'rgba(234, 88, 12, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, bp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * bp.r, Math.sin(a) * bp.r);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (bp.kind === 'meteor') {
+      // Helios Blazing Dawn Meteor
+      const ang = Math.atan2(bp.vy, bp.vx);
+      ctx.save();
+      ctx.translate(bp.x, bp.y);
+      ctx.rotate(ang);
+      const mg = ctx.createLinearGradient(0, 0, -42, 0);
+      mg.addColorStop(0, 'rgba(251, 146, 60, 0.9)');
+      mg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.moveTo(6, -bp.r * 0.9);
+      ctx.lineTo(-42, 0);
+      ctx.lineTo(6, bp.r * 0.9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(0, 0, bp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (bp.kind === 'ricochet' || bp.kind === 'arrow') {
+      // Apollo Ricochet Prism Arrow / Luminous Aimed Arrow
+      const ang = Math.atan2(bp.vy, bp.vx);
+      ctx.save();
+      ctx.translate(bp.x, bp.y);
+      ctx.rotate(ang);
+      ctx.fillStyle = bp.kind === 'ricochet' ? '#fef08a' : '#fda4af';
+      ctx.strokeStyle = bp.kind === 'ricochet' ? '#38bdf8' : '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-12, -7);
+      ctx.lineTo(-6, 0);
+      ctx.lineTo(-12, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (bp.kind === 'mine') {
+      // Luminous Detonating Homing Solar Mine (pulses fast near detonation!)
+      const urgent = bp.life < 0.7 && Math.floor(t * 22) % 2 === 0;
+      ctx.save();
+      ctx.translate(bp.x, bp.y);
+      ctx.rotate(t * 4);
+      ctx.fillStyle = urgent ? '#ffffff' : '#f43f5e';
+      ctx.strokeStyle = '#fda4af';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rOut = bp.r + 5;
+        const rIn = bp.r * 0.65;
+        ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+        ctx.lineTo(Math.cos(a + Math.PI / 8) * rIn, Math.sin(a + Math.PI / 8) * rIn);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const pg = ctx.createRadialGradient(bp.x, bp.y, 2, bp.x, bp.y, bp.r * 1.45);
+      pg.addColorStop(0, '#ffffff');
+      pg.addColorStop(0.45, cfg.accent || '#fbbf24');
+      pg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(bp.x, bp.y, bp.r * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 9. PARTICLES
+  for (const pt of state.particles) {
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = Math.max(0, pt.life * 1.4);
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 10. SHADOW PLAYER (blinks while invulnerable)
+  const p = state.player;
+  const blinkOff = state.invulnTimer > 0 && Math.floor(t * 16) % 2 === 0;
+  if (!blinkOff) {
+    for (let i = 0; i < p.trail.length; i++) {
+      const tr = p.trail[i];
+      const alpha = (i / p.trail.length) * 0.32;
+      ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, p.r * (0.45 + 0.45 * (i / p.trail.length)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#070b14';
+    ctx.strokeStyle = activeWhistleZone === 'lift' ? '#38bdf8' : (activeWhistleZone === 'glide' ? '#34d399' : '#e2e8f0');
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const ex = p.x + p.facing * 6;
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(ex - 4, p.y - 3, 3.1, 0, Math.PI * 2);
+    ctx.arc(ex + 4, p.y - 3, 3.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    const tipX = p.x + p.facing * (p.r + 11);
+    ctx.moveTo(tipX, p.y);
+    ctx.lineTo(tipX - p.facing * 7, p.y - 5);
+    ctx.lineTo(tipX - p.facing * 7, p.y + 5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   ctx.restore();
 }

@@ -18,6 +18,7 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     missFrames: 0,
     lastCandidateHz: 0,
     activeZone: 'none',
+    babyMode: false,
     sfxMuted: false,
     volumes: {
       master: 1.0,
@@ -111,6 +112,18 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     } else {
       playTone(320, 0.11, 'sine', 0.055, 520);
     }
+  }
+
+  function sfxShoot() {
+    playTone(680, 0.065, 'triangle', 0.035, 980);
+  }
+
+  function sfxBossHit() {
+    playTone(210, 0.08, 'square', 0.04, 130);
+  }
+
+  function sfxBossBeam() {
+    playTone(165, 0.32, 'sawtooth', 0.055, 92);
   }
 
   // --- 3 Distinct Forest Soundscapes (Pagi, Siang, Malam) ---
@@ -582,8 +595,41 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     ambience.nextWolfAt = nowMs + 7500;
     ambience.nextWaterDropAt = nowMs + 650;
     ambience.nextBatAt = nowMs + 1900;
+    function triggerRealmPulse() {
+      if (!ambience.initialized || !audio.sfxCtx || audio.sfxMuted) return;
+      const actx = audio.sfxCtx;
+      const now = actx.currentTime;
+      // Deep solar-eclipse battle pulse + celestial fifth overtone
+      const notes = [110, 130.81, 146.83, 123.47];
+      const base = notes[Math.floor(Math.random() * notes.length)];
+      const o1 = actx.createOscillator();
+      const o2 = actx.createOscillator();
+      const flt = actx.createBiquadFilter();
+      const g = actx.createGain();
+      o1.type = 'sawtooth';
+      o2.type = 'triangle';
+      o1.frequency.setValueAtTime(base, now);
+      o2.frequency.setValueAtTime(base * 1.5, now);
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(280, now);
+      flt.frequency.exponentialRampToValueAtTime(620, now + 0.35);
+      flt.frequency.exponentialRampToValueAtTime(220, now + 1.35);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.075, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+      o1.connect(flt);
+      o2.connect(flt);
+      flt.connect(g);
+      g.connect(ambience.masterGain);
+      o1.start(now);
+      o2.start(now);
+      o1.stop(now + 1.5);
+      o2.stop(now + 1.5);
+    }
+
     ambience.nextIceChimeAt = nowMs + 900;
     ambience.nextSnowGustAt = nowMs + 2200;
+    ambience.nextRealmPulseAt = nowMs + 400;
 
     ambience.wildlifeTimer = setInterval(() => {
       if (!ambience.active || audio.sfxMuted) return;
@@ -633,6 +679,11 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
           triggerSnowGust();
           ambience.nextSnowGustAt = t + 4200 + Math.random() * 3400;
         }
+      } else if (ambience.timeOfDay === 'realm') {
+        if (t >= ambience.nextRealmPulseAt) {
+          triggerRealmPulse();
+          ambience.nextRealmPulseAt = t + 1450 + Math.random() * 550;
+        }
       }
     }, 220);
   }
@@ -655,6 +706,11 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
       // Lembah Salju (Valley): angin dingin pegunungan + dentingan kristal es + hembusan salju
       ambience.windFilter.frequency.setTargetAtTime(760, now, 0.35);
       ambience.windGain.gain.setTargetAtTime(0.072, now, 0.25);
+      ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
+    } else if (ambience.timeOfDay === 'realm') {
+      // Arena Boss Matahari (Realm): angin kosmik gerhana rendah + denyut musik boss
+      ambience.windFilter.frequency.setTargetAtTime(260, now, 0.35);
+      ambience.windGain.gain.setTargetAtTime(0.055, now, 0.25);
       ambience.leavesGain.gain.setTargetAtTime(0.0001, now, 0.2);
     } else if (ambience.timeOfDay === 'noon') {
       // Siang hari: hembusan angin hangat tipis + tonggeret + burung siang
@@ -806,10 +862,70 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     return { isWhistle: true, hz };
   }
 
+  function analyzeVoiceBabyMode() {
+    audio.analyser.getFloatTimeDomainData(audio.timeBuffer);
+    audio.analyser.getFloatFrequencyData(audio.freqBuffer);
+
+    let sumSq = 0;
+    for (let i = 0; i < audio.timeBuffer.length; i++) {
+      sumSq += audio.timeBuffer[i] * audio.timeBuffer[i];
+    }
+    const rms = Math.sqrt(sumSq / audio.timeBuffer.length);
+
+    const glideThresh = Math.max(0.018, Math.min(0.075, audio.ambientRms * 1.95 + 0.012));
+    const liftThresh = Math.max(0.062, Math.min(0.16, glideThresh * 2.45 + 0.022));
+
+    if (rms < glideThresh) {
+      const clampedRms = Math.min(rms, 0.04);
+      audio.ambientRms = audio.ambientRms * 0.96 + clampedRms * 0.04;
+      return 'none';
+    }
+
+    // Check high-frequency voice energy (high hum/pitch) or louder voice for 'lift'
+    const sampleRate = audio.ctx.sampleRate;
+    const binHz = sampleRate / audio.analyser.fftSize;
+    const freq = audio.freqBuffer;
+    const maxBin = freq.length - 1;
+    let peakBin = 1;
+    let peakDb = -160;
+    const minB = Math.max(1, Math.floor(110 / binHz));
+    const maxB = Math.min(maxBin, Math.floor(1800 / binHz));
+    for (let b = minB; b <= maxB; b++) {
+      if (freq[b] > peakDb) {
+        peakDb = freq[b];
+        peakBin = b;
+      }
+    }
+    const peakHz = peakBin * binHz;
+    if (rms >= liftThresh || (peakHz >= 540 && rms >= glideThresh * 1.25)) {
+      return 'lift';
+    }
+    return 'glide';
+  }
+
   function updateAudioAnalysis() {
     if (!audio.micActive || !audio.analyser || !audio.ctx) {
       audio.activeZone = 'none';
       return 'none';
+    }
+
+    if (audio.babyMode) {
+      const vZone = analyzeVoiceBabyMode();
+      if (vZone !== 'none') {
+        audio.validFrames = Math.min(8, audio.validFrames + 1);
+        audio.missFrames = 0;
+        if (audio.validFrames >= 2) {
+          audio.activeZone = vZone;
+        }
+      } else {
+        audio.missFrames++;
+        if (audio.missFrames >= 3) {
+          audio.validFrames = 0;
+          audio.activeZone = 'none';
+        }
+      }
+      onWhistleZoneChange?.(audio.activeZone);
+      return audio.activeZone;
     }
 
     const res = analyzeWhistleAuto();
@@ -869,8 +985,17 @@ export function createAudioEngine({ onMicStatusChange, onWhistleZoneChange, onTo
     sfxOrb,
     sfxWin,
     sfxFail,
+    setBabyMode(enabled) {
+      audio.babyMode = Boolean(enabled);
+      audio.validFrames = 0;
+      audio.missFrames = 0;
+      audio.activeZone = 'none';
+    },
     sfxHurt,
     sfxLife,
-    sfxBounce
+    sfxBounce,
+    sfxShoot,
+    sfxBossHit,
+    sfxBossBeam
   };
 }

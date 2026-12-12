@@ -754,3 +754,60 @@ export const VALLEY_CONFIG = {
   timeOfDay: 'valley',
   metersPerPx: 1 / 12
 };
+
+export const REALM_BOSSES = [
+  {
+    id: 'helios',
+    index: 0,
+    name: 'Helios',
+    title: 'Kusir Kereta Matahari',
+    arenaName: 'Jembatan Kuil Fajar',
+    difficulty: 'Easy',
+    diffColor: 'emerald',
+    isRealm: true,
+    timeOfDay: 'realm',
+    maxHp: 110,
+    playerLives: 5,
+    accent: '#fbbf24',
+    coreColor: '#fef08a',
+    auraColor: 'rgba(251, 191, 36, 0.38)',
+    desc: 'Arena Kuil Fajar dengan 3 undakan marmer. Waspadai terjang kereta api Helios, roda bara memantul, dan hujan meteor fajar.',
+    worldW: 1440
+  },
+  {
+    id: 'apollo',
+    index: 1,
+    name: 'Apollo',
+    title: 'Pemanah Cahaya Surya',
+    arenaName: 'Taman Cermin Langit',
+    difficulty: 'Normal',
+    diffColor: 'amber',
+    isRealm: true,
+    timeOfDay: 'realm',
+    maxHp: 155,
+    playerLives: 5,
+    accent: '#fb923c',
+    coreColor: '#fed7aa',
+    auraColor: 'rgba(251, 146, 60, 0.40)',
+    desc: 'Arena Cermin Langit dengan pijakan bergerak vertikal. Hadapi panah surya memantul, gelombang pilar cahaya, dan kristal cermin.',
+    worldW: 1440
+  },
+  {
+    id: 'luminous',
+    index: 2,
+    name: 'Luminous',
+    title: 'Singularitas Gerhana',
+    arenaName: 'Ruang Hampa Gerhana',
+    difficulty: 'Hard',
+    diffColor: 'rose',
+    isRealm: true,
+    timeOfDay: 'realm',
+    maxHp: 210,
+    playerLives: 5,
+    accent: '#f43f5e',
+    coreColor: '#fecdd3',
+    auraColor: 'rgba(244, 63, 94, 0.45)',
+    desc: 'Arena Ruang Hampa Gerhana dengan pecahan kristal sempit. Hindari laser sapuan berputar, ranjau plasma meledak, dan badai supernova.',
+    worldW: 1440
+  }
+];
